@@ -184,82 +184,50 @@ def get_org_availability(
     current_user: User = Depends(require_manager),
     db: Session = Depends(get_db),
 ):
-    """Manager view: all workers' availability for a given week.
-    
-    Falls back to standing templates for workers who haven't submitted
-    week-specific availability. Also returns a list of workers with
-    no availability data at all.
+    """Manager view: everyone's effective availability for a week.
+
+    Combines week overrides, can't-work dates, term-based periods and legacy
+    templates (same logic the scheduler uses). Also lists workers with no
+    availability on file at all.
     """
+    from datetime import timedelta
+    from app.services.availability_resolver import AvailabilityResolver
+
+    week_start = week_start - timedelta(days=week_start.weekday())
     workers = (
         db.query(User)
         .filter(
             User.organization_id == current_user.organization_id,
-            User.role == "worker",
-            User.is_active == True,
+            User.is_active == True,  # noqa: E712
+            User.is_schedulable == True,  # noqa: E712
         )
         .all()
     )
+    resolver = AvailabilityResolver(db, [w.id for w in workers], week_start, week_start + timedelta(days=6))
+    result = []
+    for w in workers:
+        for dow in range(7):
+            d = week_start + timedelta(days=dow)
+            wins = resolver.windows(w.id, d)
+            if not wins:
+                continue
+            for i, (st, en) in enumerate(wins):
+                result.append({
+                    "id": f"{w.id}-{dow}-{i}",
+                    "worker_id": w.id,
+                    "worker_name": w.full_name,
+                    "week_start": week_start,
+                    "day_of_week": dow,
+                    "start_time": st,
+                    "end_time": en,
+                    "source": {"week_override": "weekly"}.get(resolver.source(w.id, d), resolver.source(w.id, d)),
+                })
 
-    # Week-specific availability
-    avails = (
-        db.query(Availability)
-        .join(User, User.id == Availability.worker_id)
-        .filter(
-            User.organization_id == current_user.organization_id,
-            Availability.week_start == week_start,
-        )
-        .all()
-    )
-
-    workers_with_weekly = {a.worker_id for a in avails}
-
-    result = [
-        {
-            "id": a.id,
-            "worker_id": a.worker_id,
-            "worker_name": a.worker.full_name,
-            "week_start": a.week_start,
-            "day_of_week": a.day_of_week,
-            "start_time": a.start_time,
-            "end_time": a.end_time,
-            "source": "weekly",
-        }
-        for a in avails
-    ]
-
-    # Fall back to templates for workers without week-specific records
-    workers_needing_template = [w for w in workers if w.id not in workers_with_weekly]
-    if workers_needing_template:
-        templates = (
-            db.query(AvailabilityTemplate)
-            .filter(
-                AvailabilityTemplate.worker_id.in_([w.id for w in workers_needing_template]),
-                AvailabilityTemplate.is_available == 1,
-            )
-            .all()
-        )
-        template_worker_ids = set()
-        for t in templates:
-            worker = next((w for w in workers if w.id == t.worker_id), None)
-            result.append({
-                "id": t.id,
-                "worker_id": t.worker_id,
-                "worker_name": worker.full_name if worker else "Unknown",
-                "week_start": week_start,
-                "day_of_week": t.day_of_week,
-                "start_time": t.start_time,
-                "end_time": t.end_time,
-                "source": "template",
-            })
-            template_worker_ids.add(t.worker_id)
-        workers_with_any = workers_with_weekly | template_worker_ids
-    else:
-        workers_with_any = workers_with_weekly
-
+    unknown = set(resolver.unknown_workers())
     no_availability = [
         {"id": w.id, "name": w.full_name, "worker_type": w.worker_type_rel.name if w.worker_type_rel else None}
         for w in workers
-        if w.id not in workers_with_any
+        if w.id in unknown
     ]
 
     return {

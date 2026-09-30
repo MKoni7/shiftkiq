@@ -16,14 +16,14 @@ export const managerSteps: TutorialStep[] = [
   {
     target: '[data-tutorial="sidebar-schedule"]',
     title: 'Schedule Builder',
-    content: 'Build and publish weekly schedules. Drag shifts, assign workers, and manage coverage for your team.',
+    content: 'Press "Build schedule" to fill the week from your templates and everyone\'s availability, or "Ask to change" to edit it in plain words. Then publish.',
     placement: 'right',
     route: '/manager/schedule',
   },
   {
-    target: '[data-tutorial="sidebar-algorithm"]',
-    title: 'AI Scheduler',
-    content: 'Let the algorithm auto-generate optimal schedules based on availability, worker types, and constraints.',
+    target: '[data-tutorial="sidebar-availability"]',
+    title: 'Team Availability',
+    content: 'See who has set their availability and whose runs out soon. Staff update it themselves — you only hear about it if a change leaves a shift short.',
     placement: 'right',
   },
   {
@@ -158,6 +158,7 @@ export const adminSteps: TutorialStep[] = [
 export function getStepsForRole(role: string): TutorialStep[] {
   switch (role) {
     case 'manager':
+    case 'owner':
       return managerSteps
     case 'worker':
       return workerSteps

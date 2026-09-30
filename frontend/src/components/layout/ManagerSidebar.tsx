@@ -1,4 +1,5 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   Calendar,
@@ -19,6 +20,8 @@ import {
   Newspaper,
   Timer,
   ShieldCheck,
+  Scale,
+  ChevronDown,
   X,
 } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
@@ -26,23 +29,47 @@ import { useMessageStore } from '../../store/messageStore'
 import { cn } from '../../lib/utils'
 import TutorialLauncher from '../tutorial/TutorialLauncher'
 
-const links = [
-  { to: '/manager/dashboard', icon: LayoutDashboard, label: 'Dashboard', tutorialId: 'sidebar-dashboard' },
-  { to: '/manager/schedule', icon: Calendar, label: 'Schedule Builder', tutorialId: 'sidebar-schedule' },
-  { to: '/manager/employees', icon: Users, label: 'Employees', tutorialId: 'sidebar-employees' },
-  { to: '/manager/worker-types', icon: Tag, label: 'Worker Types', tutorialId: 'sidebar-worker-types' },
-  { to: '/manager/availability', icon: CalendarCheck, label: 'Team Availability', tutorialId: 'sidebar-availability' },
-  { to: '/manager/time-off', icon: ClipboardList, label: 'Time Off', tutorialId: 'sidebar-time-off' },
-  { to: '/manager/shift-swaps', icon: ArrowLeftRight, label: 'Shift Requests', tutorialId: 'sidebar-shift-swaps' },
-  { to: '/manager/templates', icon: FileText, label: 'Shift Templates', tutorialId: 'sidebar-templates' },
-  { to: '/manager/holidays', icon: CalendarHeart, label: 'Holidays', tutorialId: 'sidebar-holidays' },
-  { to: '/manager/news', icon: Newspaper, label: 'News Feed', tutorialId: 'sidebar-news' },
-  { to: '/manager/reports', icon: BarChart3, label: 'Reports', tutorialId: 'sidebar-reports' },
-  { to: '/manager/activity', icon: History, label: 'Activity Log', tutorialId: 'sidebar-activity' },
-  { to: '/manager/time-clock', icon: Timer, label: 'Time Clock', tutorialId: 'sidebar-time-clock' },
-  { to: '/manager/roles', icon: ShieldCheck, label: 'Privilege Levels', tutorialId: 'sidebar-roles' },
-  { to: '/manager/messages', icon: MessageCircle, label: 'Messages', tutorialId: 'sidebar-messages', badge: true },
-  { to: '/manager/subscription', icon: CreditCard, label: 'Subscription', tutorialId: 'sidebar-subscription' },
+type NavItem = { to: string; icon: typeof Calendar; label: string; tutorialId: string; badge?: boolean }
+
+const groups: Array<{ title: string; collapsible?: boolean; items: NavItem[] }> = [
+  {
+    title: 'Schedule',
+    items: [
+      { to: '/manager/dashboard', icon: LayoutDashboard, label: 'Dashboard', tutorialId: 'sidebar-dashboard' },
+      { to: '/manager/schedule', icon: Calendar, label: 'Schedule Builder', tutorialId: 'sidebar-schedule' },
+      { to: '/manager/templates', icon: FileText, label: 'Shift Templates', tutorialId: 'sidebar-templates' },
+      { to: '/manager/holidays', icon: CalendarHeart, label: 'Holidays', tutorialId: 'sidebar-holidays' },
+    ],
+  },
+  {
+    title: 'Requests',
+    items: [
+      { to: '/manager/shift-swaps', icon: ArrowLeftRight, label: 'Shift Requests', tutorialId: 'sidebar-shift-swaps' },
+      { to: '/manager/time-off', icon: ClipboardList, label: 'Time Off', tutorialId: 'sidebar-time-off' },
+    ],
+  },
+  {
+    title: 'Team',
+    items: [
+      { to: '/manager/employees', icon: Users, label: 'Employees', tutorialId: 'sidebar-employees' },
+      { to: '/manager/availability', icon: CalendarCheck, label: 'Team Availability', tutorialId: 'sidebar-availability' },
+      { to: '/manager/worker-types', icon: Tag, label: 'Job Roles', tutorialId: 'sidebar-worker-types' },
+      { to: '/manager/time-clock', icon: Timer, label: 'Time Clock', tutorialId: 'sidebar-time-clock' },
+      { to: '/manager/messages', icon: MessageCircle, label: 'Messages', tutorialId: 'sidebar-messages', badge: true },
+      { to: '/manager/news', icon: Newspaper, label: 'News Feed', tutorialId: 'sidebar-news' },
+      { to: '/manager/reports', icon: BarChart3, label: 'Reports', tutorialId: 'sidebar-reports' },
+    ],
+  },
+  {
+    title: 'Settings',
+    collapsible: true,
+    items: [
+      { to: '/manager/rules', icon: Scale, label: 'Scheduling Rules', tutorialId: 'sidebar-rules' },
+      { to: '/manager/roles', icon: ShieldCheck, label: 'Privilege Levels', tutorialId: 'sidebar-roles' },
+      { to: '/manager/activity', icon: History, label: 'Activity Log', tutorialId: 'sidebar-activity' },
+      { to: '/manager/subscription', icon: CreditCard, label: 'Subscription', tutorialId: 'sidebar-subscription' },
+    ],
+  },
 ]
 
 interface ManagerSidebarProps {
@@ -54,6 +81,8 @@ export default function ManagerSidebar({ isOpen, onClose }: ManagerSidebarProps)
   const { logout, user } = useAuthStore()
   const { unreadCount } = useMessageStore()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
   const handleLogout = () => {
     logout()
@@ -99,26 +128,43 @@ export default function ManagerSidebar({ isOpen, onClose }: ManagerSidebarProps)
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {links.map(({ to, icon: Icon, label, tutorialId, badge }) => (
-            <NavLink
-              key={to}
-              to={to}
-              data-tutorial={tutorialId}
-              onClick={handleNavClick}
-              className={({ isActive }) =>
-                cn('sidebar-link', isActive && 'active')
-              }
-            >
-              <Icon size={18} />
-              {label}
-              {badge && unreadCount > 0 && (
-                <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold">
-                  {unreadCount > 9 ? '9+' : unreadCount}
-                </span>
-              )}
-            </NavLink>
-          ))}
+        <nav className="flex-1 px-3 py-3 overflow-y-auto">
+          {groups.map((group) => {
+            const containsActive = group.items.some((i) => location.pathname.startsWith(i.to))
+            const expanded = !group.collapsible || containsActive || openGroups[group.title]
+            return (
+              <div key={group.title} className="pb-2">
+                {group.collapsible ? (
+                  <button
+                    onClick={() => setOpenGroups((g) => ({ ...g, [group.title]: !expanded }))}
+                    className="w-full flex items-center px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-300"
+                  >
+                    {group.title}
+                    <ChevronDown size={12} className={cn('ml-auto transition-transform', expanded && 'rotate-180')} />
+                  </button>
+                ) : (
+                  <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{group.title}</p>
+                )}
+                {expanded && group.items.map(({ to, icon: Icon, label, tutorialId, badge }) => (
+                  <NavLink
+                    key={to}
+                    to={to}
+                    data-tutorial={tutorialId}
+                    onClick={handleNavClick}
+                    className={({ isActive }) => cn('sidebar-link', isActive && 'active')}
+                  >
+                    <Icon size={18} />
+                    {label}
+                    {badge && unreadCount > 0 && (
+                      <span className="ml-auto flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            )
+          })}
         </nav>
 
         {/* Logout */}

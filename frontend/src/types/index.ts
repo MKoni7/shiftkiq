@@ -269,6 +269,8 @@ export interface AlgorithmResult {
     worker_ids: string[]
     hours: number
     fully_covered: boolean
+    locked?: boolean
+    unfilled_reason?: string
   }>
   unassigned_shift_ids: string[]
   stats: {
@@ -282,6 +284,7 @@ export interface AlgorithmResult {
     budget_limit?: number | null
     hours_distribution: Record<string, number>
     warnings: string[]
+    locked_shifts?: number
   }
 }
 

@@ -234,6 +234,27 @@ def my_swap_requests(
     return [_serialize_swap(r) for r in reqs]
 
 
+@router.get("/swap/incoming")
+def incoming_swap_requests(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Requests where a teammate asked *me* to cover their shift."""
+    reqs = (
+        db.query(ShiftSwapRequest)
+        .filter(ShiftSwapRequest.target_worker_id == current_user.id, ShiftSwapRequest.status == "pending")
+        .order_by(ShiftSwapRequest.created_at.desc())
+        .all()
+    )
+    out = []
+    for r in reqs:
+        d = _serialize_swap(r)
+        if r.shift:
+            d["shift_time"] = f"{r.shift.start_time.strftime('%H:%M')}–{r.shift.end_time.strftime('%H:%M')}"
+        out.append(d)
+    return out
+
+
 @router.get("/swap/all")
 def all_swap_requests(
     current_user: User = Depends(require_manager),

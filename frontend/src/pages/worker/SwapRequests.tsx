@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { PlusCircle, ArrowLeftRight } from 'lucide-react'
+import { PlusCircle, ArrowLeftRight, Check, X, Users } from 'lucide-react'
 import { swapApi } from '../../api/swap'
 import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
@@ -18,9 +18,12 @@ export default function SwapRequests() {
   const [showForm, setShowForm] = useState(false)
   const [selectedShiftId, setSelectedShiftId] = useState('')
   const [reason, setReason] = useState('')
+  const [target, setTarget] = useState('')
 
+  // Upcoming shifts for the next 3 weeks (not just this week)
   const weekStart = getMondayOfWeek(new Date())
-  const weekEnd = addDays(weekStart, 6)
+  const weekEnd = addDays(weekStart, 20)
+  const todayStr = toISODateString(new Date())
 
   const { data: mySwaps = [], isLoading } = useQuery({
     queryKey: ['my-swaps'],
@@ -30,17 +33,43 @@ export default function SwapRequests() {
   const { data: myShifts = [] } = useQuery({
     queryKey: ['shifts', toISODateString(weekStart)],
     queryFn: () => shiftsApi.list({ week_start: toISODateString(weekStart), week_end: toISODateString(weekEnd) }),
-    select: (data: any[]) => data.filter((s: any) => s.assigned_to === user?.id && s.status === 'assigned'),
+    select: (data: any[]) => data.filter((s: any) => s.assigned_to === user?.id && s.status === 'assigned' && s.date >= todayStr),
+  })
+
+  const { data: incoming = [] } = useQuery({ queryKey: ['incoming-swaps'], queryFn: swapApi.incoming })
+
+  const { data: coverers = [], isFetching: loadingCoverers } = useQuery({
+    queryKey: ['who-can-cover', selectedShiftId],
+    queryFn: () => swapApi.whoCanCover(selectedShiftId),
+    enabled: Boolean(selectedShiftId),
+  })
+
+  const respondMutation = useMutation({
+    mutationFn: ({ id, accept }: { id: string; accept: boolean }) => swapApi.respond(id, accept),
+    onSuccess: (r, v) => {
+      toast.success(!v.accept ? 'Declined' : r.status === 'approved' ? 'Done — the shift is yours' : 'Accepted — waiting for your manager')
+      qc.invalidateQueries({ queryKey: ['incoming-swaps'] })
+      qc.invalidateQueries({ queryKey: ['shifts'] })
+    },
+    onError: (err: unknown) => toast.error(getApiError(err, 'Could not respond')),
   })
 
   const requestMutation = useMutation({
-    mutationFn: () => swapApi.requestSwap({ shift_id: selectedShiftId, reason }),
-    onSuccess: () => {
-      toast.success('Swap request submitted')
+    mutationFn: () => swapApi.requestSwap({ shift_id: selectedShiftId, reason, target_worker_id: target || undefined }),
+    onSuccess: (r) => {
+      toast.success(
+        target
+          ? 'Request sent — we’ll let you know when they answer'
+          : r.notified_count > 0
+            ? `Sent to ${r.notified_count} teammate${r.notified_count === 1 ? '' : 's'} who can take it`
+            : 'Posted — no one is free for it right now, so your manager will see it',
+      )
       qc.invalidateQueries({ queryKey: ['my-swaps'] })
+      qc.invalidateQueries({ queryKey: ['shifts'] })
       setShowForm(false)
       setSelectedShiftId('')
       setReason('')
+      setTarget('')
     },
     onError: (err: unknown) => toast.error(getApiError(err, 'Could not submit request')),
   })
@@ -60,6 +89,29 @@ export default function SwapRequests() {
           <PlusCircle size={16} /> New Swap Request
         </button>
       </div>
+
+      {/* Teammates asking me to cover */}
+      {incoming.length > 0 && (
+        <div className="card p-5 border-brand-200">
+          <h3 className="section-title mb-4">Asked to cover</h3>
+          <div className="space-y-3">
+            {incoming.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-3 p-3 bg-brand-50 border border-brand-100 rounded-lg flex-wrap">
+                <div>
+                  <p className="font-medium text-slate-800 text-sm">
+                    {r.requester_name} · {r.shift_date ? format(new Date(r.shift_date + 'T00:00:00'), 'EEE, MMM d') : ''} {r.shift_time ?? ''}
+                  </p>
+                  <p className="text-xs text-slate-500">{r.shift_title}{r.reason ? ` — ${r.reason}` : ''}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button className="btn-secondary text-sm" onClick={() => respondMutation.mutate({ id: r.id, accept: false })}><X size={14} /> Can’t</button>
+                  <button className="btn-primary text-sm" onClick={() => respondMutation.mutate({ id: r.id, accept: true })}><Check size={14} /> I’ll take it</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pending */}
       {pending.length > 0 && (
@@ -150,12 +202,12 @@ export default function SwapRequests() {
           <div>
             <label className="label">Shift</label>
             {myShifts.length === 0 ? (
-              <p className="text-sm text-slate-400 italic">No assigned shifts this week</p>
+              <p className="text-sm text-slate-400 italic">No upcoming shifts</p>
             ) : (
               <select
                 className="input w-full"
                 value={selectedShiftId}
-                onChange={(e) => setSelectedShiftId(e.target.value)}
+                onChange={(e) => { setSelectedShiftId(e.target.value); setTarget('') }}
               >
                 <option value="">— Select a shift —</option>
                 {myShifts.map((s: any) => (
@@ -166,6 +218,18 @@ export default function SwapRequests() {
               </select>
             )}
           </div>
+          {selectedShiftId && (
+            <div>
+              <label className="label flex items-center gap-1.5"><Users size={13} /> Who should take it?</label>
+              <select className="input w-full" value={target} onChange={(e) => setTarget(e.target.value)}>
+                <option value="">Anyone who can — notify everyone free &amp; qualified</option>
+                {coverers.map((c) => <option key={c.id} value={c.id}>Ask {c.name}</option>)}
+              </select>
+              <p className="text-xs text-slate-500 mt-1">
+                {loadingCoverers ? 'Checking who’s free…' : `${coverers.length} teammate${coverers.length === 1 ? ' is' : 's are'} free, qualified and within the rules.`}
+              </p>
+            </div>
+          )}
           <div>
             <label className="label">Reason (optional)</label>
             <textarea

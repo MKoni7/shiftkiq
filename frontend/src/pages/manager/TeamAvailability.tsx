@@ -15,7 +15,7 @@ interface AvailSlot {
   day_of_week: number
   start_time: string
   end_time: string
-  source: 'weekly' | 'template'
+  source: 'weekly' | 'template' | 'period' | 'exception' | 'unknown'
 }
 
 interface MissingWorker {
@@ -47,6 +47,8 @@ export default function TeamAvailability() {
   const [editSlots, setEditSlots] = useState<Record<number, DaySlot>>({})
   const [copiedSlots, setCopiedSlots] = useState<Record<number, DaySlot> | null>(null)
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null)
+
+  const { data: teamStatus } = useQuery({ queryKey: ['team-availability-status'], queryFn: availabilityApi.teamStatus })
 
   const { data, isLoading } = useQuery({
     queryKey: ['org-availability', toISODateString(weekStart)],
@@ -147,8 +149,34 @@ export default function TeamAvailability() {
       {/* Header */}
       <div>
         <h1 className="page-title">Team Availability</h1>
-        <p className="text-slate-500 text-sm mt-1">See when your employees can work. Click a row to edit.</p>
+        <p className="text-slate-500 text-sm mt-1">
+          Staff keep their own availability up to date (by term). You only get an alert if a change leaves a shift short.
+          Click a row to override one week.
+        </p>
       </div>
+
+      {teamStatus && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="card p-3">
+            <p className="text-2xl font-bold text-green-600">{teamStatus.summary.up_to_date}</p>
+            <p className="text-xs text-slate-500">Up to date</p>
+          </div>
+          <div className="card p-3">
+            <p className="text-2xl font-bold text-amber-600">{teamStatus.summary.ending_soon}</p>
+            <p className="text-xs text-slate-500">Running out soon — reminded automatically</p>
+            <p className="text-xs text-slate-600 mt-1 truncate">
+              {teamStatus.workers.filter((w) => w.status === 'ending_soon').map((w) => `${w.name.split(' ')[0]}${w.ends ? ` (${format(new Date(w.ends + 'T00:00:00'), 'MMM d')})` : ''}`).join(', ')}
+            </p>
+          </div>
+          <div className="card p-3">
+            <p className="text-2xl font-bold text-red-600">{teamStatus.summary.missing}</p>
+            <p className="text-xs text-slate-500">Haven’t set availability</p>
+            <p className="text-xs text-slate-600 mt-1 truncate">
+              {teamStatus.workers.filter((w) => w.status === 'missing').map((w) => w.name).join(', ')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Week nav */}
       <div className="flex items-center gap-4">

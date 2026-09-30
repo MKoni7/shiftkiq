@@ -1,12 +1,14 @@
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format, addDays, addWeeks, addMonths, startOfMonth, endOfMonth, getDay, parse } from 'date-fns'
-import { ChevronLeft, ChevronRight, Plus, Trash2, UserX, Copy, Sun, Sunset, Moon, Sparkles, AlertTriangle, CalendarOff, Clock, FileText, Thermometer, Cpu, Play, CheckCircle, Users, ChevronDown, UserCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, Trash2, UserX, Copy, Sun, Sunset, Moon, Sparkles, AlertTriangle, CalendarOff, Clock, FileText, Thermometer, Cpu, Play, CheckCircle, Users, ChevronDown, UserCheck, MessageSquareText, MoreHorizontal, Wand2 } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { workerTypesApi } from '../../api/workerTypes'
 import { holidaysApi } from '../../api/holidays'
 import type { Holiday } from '../../api/holidays'
-import { scheduleApi, algorithmApi } from '../../api/schedule'
+import { scheduleApi, algorithmApi, errorMessage } from '../../api/schedule'
+import AssistantPanel from '../../components/schedule/AssistantPanel'
+import ComplianceBadge from '../../components/schedule/ComplianceBadge'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import Badge from '../../components/common/Badge'
@@ -48,6 +50,9 @@ export default function ScheduleBuilder() {
   const [budgetEnabled, setBudgetEnabled] = useState(false)
   const [budgetLimit, setBudgetLimit] = useState('')
   const [aiResult, setAiResult] = useState<AlgorithmResult | null>(null)
+  const [showAssistant, setShowAssistant] = useState(false)
+  const [showMore, setShowMore] = useState(false)
+  const [confirmReplacePublished, setConfirmReplacePublished] = useState(false)
 
   // For month view, compute the month based on weekStart, then pad to full calendar weeks
   const monthDate = viewRange === '1m' ? startOfMonth(weekStart) : weekStart
@@ -84,6 +89,11 @@ export default function ScheduleBuilder() {
     queryKey: ['algorithms'],
     queryFn: algorithmApi.listAlgorithms,
   })
+  useEffect(() => {
+    if (!selectedAlgo && algorithms.length) {
+      setSelectedAlgo((algorithms.find((a) => a.default) ?? algorithms[0]).key)
+    }
+  }, [algorithms, selectedAlgo])
 
   // Holiday detection
   const { data: holidays = [] } = useQuery({
@@ -142,10 +152,19 @@ export default function ScheduleBuilder() {
     mutationFn: algorithmApi.run,
     onSuccess: (data) => {
       setAiResult(data)
+      setShowAiPanel(false)
+      setConfirmReplacePublished(false)
       qc.invalidateQueries({ queryKey: ['shifts'] })
-      toast.success(`Schedule generated! ${data.stats.coverage_pct}% coverage`)
+      qc.invalidateQueries({ queryKey: ['compliance'] })
+      toast.success(`Schedule built — ${data.stats.coverage_pct}% of open spots filled`)
     },
-    onError: () => toast.error('Algorithm failed — do you have shifts and workers set up?'),
+    onError: (e: unknown) => {
+      if ((e as { response?: { status?: number } })?.response?.status === 409) {
+        setConfirmReplacePublished(true)
+        return
+      }
+      toast.error(errorMessage(e, 'Could not build the schedule — do you have shift templates and staff set up?'))
+    },
   })
 
   const publishMut = useMutation({
@@ -154,7 +173,7 @@ export default function ScheduleBuilder() {
     onError: () => toast.error('Failed to publish'),
   })
 
-  const handleRunAI = async () => {
+  const handleRunAI = async (replacePublished = false) => {
     if (!selectedAlgo) { toast.error('Select an algorithm first'); return }
     const params: Record<string, unknown> = {
       allow_overtime: allowOvertime,
@@ -164,7 +183,14 @@ export default function ScheduleBuilder() {
       const parsed = parseFloat(budgetLimit)
       if (parsed > 0) params.budget_limit = parsed
     }
-    runAlgoMut.mutate({ week_start: toISODateString(weekStart), algorithm: selectedAlgo, params })
+    runAlgoMut.mutate({ week_start: toISODateString(weekStart), algorithm: selectedAlgo, params, replace_published: replacePublished })
+  }
+
+  // One "Copy last week" button: fills an empty week from the most recent week,
+  // or updates this week's shifts to match last week's.
+  const handleCopyLastWeek = () => {
+    if (shifts.length === 0) handlePropagateWeek()
+    else copyPrevWeek()
   }
 
   const deleteWeekMut = useMutation({
@@ -426,7 +452,7 @@ export default function ScheduleBuilder() {
           </h2>
           <button onClick={nextWeek} className="btn-secondary p-2"><ChevronRight size={18} /></button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
             {(['1w', '2w', '1m'] as const).map((r) => (
               <button
@@ -440,35 +466,67 @@ export default function ScheduleBuilder() {
               </button>
             ))}
           </div>
-          <span className="text-sm text-slate-500">Coverage: <strong className={coverage >= 80 ? 'text-green-600' : 'text-amber-600'}>{coverage}%</strong></span>
-          <button onClick={copyPrevWeek} className="btn-secondary text-xs flex items-center gap-1.5">
-            <Copy size={13} /> Copy Last Week
+          <span className="text-sm text-slate-500">Filled: <strong className={coverage >= 80 ? 'text-green-600' : 'text-amber-600'}>{coverage}%</strong></span>
+          <ComplianceBadge weekStart={toISODateString(weekStart)} />
+          <button onClick={handleCopyLastWeek} className="btn-secondary text-xs flex items-center gap-1.5">
+            <Copy size={13} /> Copy last week
           </button>
-          <button onClick={handlePropagateWeek} className="btn-secondary text-xs flex items-center gap-1.5">
-            <Sparkles size={13} /> Fill from previous week
+          <div className="relative">
+            <button onClick={() => setShowMore((v) => !v)} className="btn-secondary text-xs flex items-center gap-1.5" aria-haspopup="menu">
+              <MoreHorizontal size={13} /> More
+            </button>
+            {showMore && (
+              <div className="absolute right-0 mt-1 w-52 z-20 rounded-lg border border-slate-200 bg-white shadow-lg py-1 text-sm" role="menu" onMouseLeave={() => setShowMore(false)}>
+                <button
+                  onClick={() => { setShowMore(false); templateMut.mutate(toISODateString(weekStart)) }}
+                  disabled={templateMut.isPending}
+                  className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center gap-2"
+                >
+                  <FileText size={13} /> Add empty shifts from templates
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  onClick={() => { setShowMore(false); setShowDeleteConfirm(true) }}
+                  disabled={deleteWeekMut.isPending}
+                  className="w-full text-left px-3 py-2 hover:bg-red-50 text-red-600 flex items-center gap-2"
+                >
+                  <Trash2 size={13} /> Delete all shifts this week
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => { setShowAssistant((v) => !v); setShowAiPanel(false) }}
+            className={`text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium transition-colors ${showAssistant ? 'bg-violet-600 text-white border-violet-600' : 'bg-white text-violet-700 border-violet-300 hover:bg-violet-50'}`}
+          >
+            <MessageSquareText size={13} /> Ask to change
           </button>
           <button
-            onClick={() => templateMut.mutate(toISODateString(weekStart))}
-            disabled={templateMut.isPending}
-            className="btn-secondary text-xs flex items-center gap-1.5"
+            onClick={() => { setShowAiPanel((v) => !v); setShowAssistant(false); setAiResult(null) }}
+            className="btn-primary text-sm flex items-center gap-1.5 px-4 py-2 shadow-sm"
           >
-            <FileText size={13} /> {templateMut.isPending ? 'Generating…' : 'From Templates'}
-          </button>
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            disabled={deleteWeekMut.isPending}
-            className="btn-secondary text-xs flex items-center gap-1.5 text-red-600 hover:bg-red-50"
-          >
-            <Trash2 size={13} /> Delete All
-          </button>
-          <button
-            onClick={() => { setShowAiPanel((v) => !v); setAiResult(null) }}
-            className={`text-xs flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-medium transition-colors ${showAiPanel ? 'bg-brand-600 text-white border-brand-600' : 'btn-secondary text-brand-600 border-brand-300 hover:bg-brand-50'}`}
-          >
-            <Cpu size={13} /> AI Scheduler
+            <Wand2 size={15} /> Build schedule
           </button>
         </div>
       </div>
+
+      {showAssistant && (
+        <AssistantPanel weekStart={toISODateString(weekStart)} onClose={() => setShowAssistant(false)} />
+      )}
+
+      {confirmReplacePublished && (
+        <div className="flex items-center gap-3 px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+          <AlertTriangle size={16} className="shrink-0 text-amber-500" />
+          <span className="flex-1">
+            This week is already published. Rebuilding changes shifts your team can already see
+            (hand-made shifts, swaps and clocked shifts are kept).
+          </span>
+          <button className="px-3 py-1.5 rounded-md bg-amber-600 text-white text-xs font-medium" onClick={() => handleRunAI(true)}>
+            Rebuild anyway
+          </button>
+          <button className="text-amber-500 text-xs" onClick={() => setConfirmReplacePublished(false)}>Cancel</button>
+        </div>
+      )}
 
       {/* AI Scheduler Panel */}
       {showAiPanel && (
@@ -476,8 +534,8 @@ export default function ScheduleBuilder() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Cpu size={16} className="text-brand-600" />
-              <h2 className="text-sm font-semibold text-slate-800">AI Scheduler</h2>
-              <span className="text-xs text-slate-500">— shifts will be auto-generated from templates then assigned</span>
+              <h2 className="text-sm font-semibold text-slate-800">Build this week’s schedule</h2>
+              <span className="text-xs text-slate-500">— from your shift templates and everyone’s availability</span>
             </div>
             <button onClick={() => setShowAiPanel(false)} className="text-slate-400 hover:text-slate-600 text-xs">✕</button>
           </div>
@@ -485,7 +543,7 @@ export default function ScheduleBuilder() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Algorithm picker */}
             <div>
-              <label className="label">Algorithm</label>
+              <label className="label">What matters most?</label>
               <div className="space-y-1.5">
                 {algorithms.map((algo) => (
                   <label
@@ -494,7 +552,7 @@ export default function ScheduleBuilder() {
                   >
                     <input type="radio" name="algorithm" value={algo.key} checked={selectedAlgo === algo.key} onChange={() => setSelectedAlgo(algo.key)} className="mt-0.5" />
                     <div>
-                      <p className="text-sm font-medium text-slate-800">{algo.key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}</p>
+                      <p className="text-sm font-medium text-slate-800">{algo.label}{algo.default && <span className="ml-1.5 text-[10px] font-semibold text-brand-600 uppercase">Recommended</span>}</p>
                       <p className="text-xs text-slate-500 mt-0.5">{algo.description}</p>
                     </div>
                   </label>
@@ -507,7 +565,7 @@ export default function ScheduleBuilder() {
               <label className="label">Options</label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={allowOvertime} onChange={(e) => setAllowOvertime(e.target.checked)} className="accent-brand-600" />
-                <span className="text-sm text-slate-700">Allow overtime assignments</span>
+                <span className="text-sm text-slate-700">Allow going over people’s max hours</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" checked={allowSameDayDouble} onChange={(e) => setAllowSameDayDouble(e.target.checked)} className="accent-brand-600" />
@@ -526,14 +584,14 @@ export default function ScheduleBuilder() {
                 )}
               </div>
               <button
-                onClick={handleRunAI}
+                onClick={() => handleRunAI(false)}
                 disabled={runAlgoMut.isPending || !selectedAlgo}
                 className="btn-primary w-full justify-center mt-2"
               >
                 <Play size={15} />
-                {runAlgoMut.isPending ? 'Generating & assigning…' : 'Run AI Scheduler'}
+                {runAlgoMut.isPending ? 'Building…' : 'Build schedule'}
               </button>
-              <p className="text-xs text-slate-400 text-center">Shifts are created from your templates then workers are auto-assigned</p>
+              <p className="text-xs text-slate-400 text-center">Hand-made shifts, swaps and clocked shifts are never overwritten. Ontario labour rules are always checked.</p>
             </div>
           </div>
         </div>
@@ -545,7 +603,7 @@ export default function ScheduleBuilder() {
           <div className="flex items-center justify-between px-4 py-3 bg-brand-600 text-white">
             <div className="flex items-center gap-2">
               <CheckCircle size={16} />
-              <span className="text-sm font-semibold">Workers assigned — {aiResult.stats.coverage_pct}% coverage · Review below then publish</span>
+              <span className="text-sm font-semibold">Schedule built — {aiResult.stats.coverage_pct}% of spots filled · Review below, then publish</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -579,6 +637,16 @@ export default function ScheduleBuilder() {
               )}
             </div>
           </div>
+          {aiResult.shift_preview.some((p) => p.unfilled_reason) && (
+            <div className="px-4 py-2 bg-slate-50 border-t border-slate-100">
+              <p className="text-xs font-medium text-slate-600 mb-1">Why some spots are still open</p>
+              <ul className="text-xs text-slate-600 space-y-0.5">
+                {aiResult.shift_preview.filter((p) => p.unfilled_reason).slice(0, 8).map((p) => (
+                  <li key={p.shift_id}><strong>{p.day_of_week.slice(0, 3)} {p.start_time} {p.title}</strong> ({p.worker_type_name}): {p.unfilled_reason}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           {aiResult.stats.warnings.length > 0 && (
             <div className="px-4 py-2 bg-amber-50 border-t border-amber-100 flex items-start gap-2">
               <AlertTriangle size={13} className="text-amber-500 mt-0.5 shrink-0" />

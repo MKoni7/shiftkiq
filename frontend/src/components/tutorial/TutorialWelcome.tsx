@@ -20,7 +20,7 @@ export default function TutorialWelcome() {
 
   if (!show || !role) return null
 
-  const roleLabel = role === 'manager' ? 'Manager' : role === 'admin' ? 'Admin' : 'Worker'
+  const roleLabel = role === 'owner' ? 'Owner' : role === 'manager' ? 'Manager' : role === 'admin' ? 'Admin' : 'Worker'
 
   return (
     <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">

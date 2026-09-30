@@ -37,6 +37,7 @@ import TeamAvailability from './pages/manager/TeamAvailability'
 import ActivityLog from './pages/manager/ActivityLog'
 import Holidays from './pages/manager/Holidays'
 import CustomRoles from './pages/manager/CustomRoles'
+import SchedulingRules from './pages/manager/SchedulingRules'
 import ManagerNewsFeed from './pages/manager/NewsFeed'
 import Timesheet from './pages/manager/Timesheet'
 
@@ -127,6 +128,7 @@ export default function App() {
         <Route path="templates" element={<ShiftTemplates />} />
         <Route path="holidays" element={<Holidays />} />
         <Route path="roles" element={<CustomRoles />} />
+        <Route path="rules" element={<SchedulingRules />} />
         <Route path="news" element={<ManagerNewsFeed />} />
         <Route path="reports" element={<Reports />} />
         <Route path="activity" element={<ActivityLog />} />

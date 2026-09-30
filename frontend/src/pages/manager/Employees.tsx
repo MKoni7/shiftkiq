@@ -4,6 +4,7 @@ import { Plus, Pencil, UserX, Search, ShieldCheck, X, Check } from 'lucide-react
 import { usersApi } from '../../api/users'
 import { workerTypesApi } from '../../api/workerTypes'
 import { rolesApi } from '../../api/roles'
+import { rulesApi } from '../../api/schedule'
 import { getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import Modal from '../../components/common/Modal'
@@ -52,6 +53,9 @@ export default function Employees() {
   const { data: customRoles = [] } = useQuery({ queryKey: ['custom-roles'], queryFn: rolesApi.list })
 
   const selectedTypeIds = watch('worker_type_ids') || []
+  const { data: rules } = useQuery({ queryKey: ['scheduling-settings'], queryFn: rulesApi.getSettings })
+  const minWage = rules?.minimum_wage_today ?? 0
+  const rateInput = Number(watch('hourly_rate') || 0)
 
   const createMut = useMutation({
     mutationFn: (d: UserForm) => usersApi.create({
@@ -191,6 +195,9 @@ export default function Employees() {
                 <td className="px-4 py-3 text-sm text-slate-600">{u.max_hours_per_week}h</td>
                 <td className="px-4 py-3 text-sm text-slate-600">
                   {u.hourly_rate ? `$${u.hourly_rate}/hr` : '—'}
+                  {u.hourly_rate && minWage > 0 && u.hourly_rate < minWage && (
+                    <span className="block text-[11px] text-red-600">Below ${minWage.toFixed(2)} minimum</span>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <Badge status={u.is_active ? 'approved' : 'denied'} />
@@ -348,6 +355,9 @@ export default function Employees() {
             <div>
               <label className="label">Hourly rate ($)</label>
               <input {...register('hourly_rate')} type="number" step="0.01" className="input" placeholder="0.00" />
+              {rateInput > 0 && minWage > 0 && rateInput < minWage && (
+                <p className="text-xs text-red-600 mt-1">Below Ontario’s ${minWage.toFixed(2)}/h minimum wage</p>
+              )}
             </div>
             <div>
               <label className="label">OT multiplier</label>

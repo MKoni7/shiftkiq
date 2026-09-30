@@ -111,3 +111,11 @@ def test_who_can_cover(client, make, db):
     org, mgr, ann, ben, cat, dan, shift = _team(client, make, db)
     r = client.get(f"/api/shift-requests/swap/eligible/{shift.id}", headers=auth(ann)).json()
     assert [p["name"] for p in r] == [ben.full_name]
+
+
+def test_incoming_named_requests(client, make, db):
+    org, mgr, ann, ben, cat, dan, shift = _team(client, make, db)
+    client.post("/api/shift-requests/swap", json={"shift_id": shift.id, "target_worker_id": ben.id}, headers=auth(ann))
+    inc = client.get("/api/shift-requests/swap/incoming", headers=auth(ben)).json()
+    assert len(inc) == 1 and inc[0]["requester_name"] == ann.full_name and inc[0]["shift_time"] == "11:00–15:00"
+    assert client.get("/api/shift-requests/swap/incoming", headers=auth(cat)).json() == []

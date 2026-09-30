@@ -29,8 +29,8 @@ export default function OpenShifts() {
   const bidMutation = useMutation({
     mutationFn: ({ shiftId, message }: { shiftId: string; message: string }) =>
       swapApi.placeBid({ shift_id: shiftId, message }),
-    onSuccess: () => {
-      toast.success('Bid placed! The manager will review bids.')
+    onSuccess: (r) => {
+      toast.success(r.outcome === 'approved' ? 'It’s yours — the shift is on your schedule' : 'Sent to your manager for a quick OK')
       qc.invalidateQueries({ queryKey: ['shifts-open'] })
       setBidShift(null)
       setBidMessage('')
