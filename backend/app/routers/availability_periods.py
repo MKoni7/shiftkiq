@@ -444,8 +444,29 @@ def send_availability_reminders(db: Session, today: Optional[date] = None) -> in
     today = today or date.today()
     sent = 0
     workers = db.query(User).filter(User.is_active == True, User.is_schedulable == True).all()  # noqa: E712
+    from datetime import datetime as _dt
+    from app.models.notification import Notification
+
     for w in workers:
         st = _worker_status(db, w, today)
+        if st["status"] == "missing":
+            if w.role != "worker":
+                continue  # don't nag owners/managers
+            # Weekly nudge for people who never set availability
+            recent = db.query(Notification).filter(
+                Notification.user_id == w.id,
+                Notification.type == "availability_reminder",
+                Notification.created_at >= _dt.combine(today - timedelta(days=6), _dt.min.time()),
+            ).first()
+            if recent:
+                continue
+            msg = "Let your manager know when you can work — it takes a minute and helps you get the shifts you want."
+            create_notification(db, user_id=w.id, title="Set your availability", message=msg,
+                                notif_type="availability_reminder", meta={})
+            send_push_to_user(db, user_id=w.id, title="Set your availability", body=msg,
+                              data={"type": "availability_reminder"})
+            sent += 1
+            continue
         if st["status"] != "ending_soon" or not st.get("current"):
             continue
         period = db.query(AvailabilityPeriod).filter(AvailabilityPeriod.id == st["current"]["id"]).first()

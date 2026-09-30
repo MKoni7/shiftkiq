@@ -121,7 +121,8 @@ def test_reminder_sent_once_when_period_ending(client, make, db):
     client.post(f"/api/availability/periods?worker_id={a.id}", json={
         "name": "Fall term", "start_date": str(date.today()),
         "end_date": str(date.today() + timedelta(days=10)), "slots": ALL_WEEK}, headers=auth(mgr))
-    assert send_availability_reminders(db) == 1
+    # Ann's period is ending; Ben has nothing set → both reminded once
+    assert send_availability_reminders(db) == 2
     assert send_availability_reminders(db) == 0  # not again the same week
     n = db.query(Notification).filter_by(user_id=a.id, type="availability_reminder").one()
     assert "Fall term" in n.message

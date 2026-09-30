@@ -237,6 +237,7 @@ def compliance_report(
                 "message": f"{name} is paid ${rate:.2f}/h — below Ontario's ${min_wage:.2f}/h minimum wage",
             })
 
+    warnings = _group_warnings(warnings, rules)
     return {
         "compliant": not violations,
         "violations": violations,
@@ -245,3 +246,26 @@ def compliance_report(
         "minimum_wage": min_wage,
         "rules": rules,
     }
+
+
+def _group_warnings(warnings: List[Dict], rules: Dict) -> List[Dict]:
+    """One line per person per rule ("Omar: Mon, Tue, Wed …") instead of one per shift."""
+    grouped: Dict[Tuple[str, str], List[Dict]] = {}
+    out: List[Dict] = []
+    for w in warnings:
+        if w["rule"] in ("meal_break", "three_hour_rule") and w.get("date"):
+            grouped.setdefault((w["worker_id"], w["rule"]), []).append(w)
+        else:
+            out.append(w)
+    for (wid, rule), items in grouped.items():
+        days = ", ".join(date.fromisoformat(i["date"]).strftime("%a") for i in sorted(items, key=lambda i: i["date"]))
+        name = items[0]["worker_name"]
+        if rule == "meal_break":
+            msg = (f"{name} ({days}): shifts over {rules.get('meal_break_after_hours', 5):g}h need a "
+                   f"{rules.get('meal_break_minutes', 30)}-min unpaid meal break")
+        else:
+            msg = (f"{name} ({days}): shifts under {rules.get('min_shift_hours', 3):g}h — if they usually work "
+                   f"longer, the 3-hour rule may require 3h pay")
+        out.append({"worker_id": wid, "worker_name": name, "shift_id": None, "date": None,
+                    "rule": rule, "message": msg, "count": len(items)})
+    return out

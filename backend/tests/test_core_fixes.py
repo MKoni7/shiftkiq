@@ -182,3 +182,19 @@ def test_overnight_shift_hours():
         start_time = time(22)
         end_time = time(6)
     assert lr.shift_hours(S) == 8
+
+
+def test_compliance_endpoint_groups_notes(client, make, db):
+    org = make.org()
+    grill = make.role(org, "Grill")
+    m = make.user(org, "Mgr", role="manager")
+    w = make.user(org, "Low", types=[grill], rate=12.0)
+    for d in range(3):
+        db.add(Shift(organization_id=org.id, worker_type_id=grill.id, title="Long", date=WEEK + timedelta(days=d),
+                     start_time=time(9), end_time=time(16), status="assigned", assigned_to=w.id))
+    db.commit()
+    r = client.get(f"/api/org-settings/compliance?week_start={WEEK}", headers=auth(m)).json()
+    assert r["compliant"] is True
+    rules = sorted(x["rule"] for x in r["warnings"])
+    assert rules == ["meal_break", "minimum_wage"]          # one meal-break line, not three
+    assert "Mon, Tue, Wed" in next(x for x in r["warnings"] if x["rule"] == "meal_break")["message"]

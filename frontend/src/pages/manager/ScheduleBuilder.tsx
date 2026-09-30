@@ -437,9 +437,11 @@ export default function ScheduleBuilder() {
     return m
   }
 
-  const coverage = shifts.length
-    ? Math.round((shifts.filter((s) => s.assigned_to).length / shifts.length) * 100)
-    : 0
+  // Spots filled vs spots needed (a "2 × Grill" shift counts as 2 spots)
+  const allGroups = Object.values(groupedByDay).flat()
+  const spotsNeeded = allGroups.reduce((n, g) => n + g.required_count, 0)
+  const spotsFilled = allGroups.reduce((n, g) => n + Math.min(g.assignedWorkers.length, g.required_count), 0)
+  const coverage = spotsNeeded ? Math.round((spotsFilled / spotsNeeded) * 100) : 0
 
   return (
     <div className="space-y-4">

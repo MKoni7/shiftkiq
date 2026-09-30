@@ -222,11 +222,11 @@ export default function SwapRequests() {
             <div>
               <label className="label flex items-center gap-1.5"><Users size={13} /> Who should take it?</label>
               <select className="input w-full" value={target} onChange={(e) => setTarget(e.target.value)}>
-                <option value="">Anyone who can — notify everyone free &amp; qualified</option>
+                <option value="">Anyone free &amp; qualified</option>
                 {coverers.map((c) => <option key={c.id} value={c.id}>Ask {c.name}</option>)}
               </select>
               <p className="text-xs text-slate-500 mt-1">
-                {loadingCoverers ? 'Checking who’s free…' : `${coverers.length} teammate${coverers.length === 1 ? ' is' : 's are'} free, qualified and within the rules.`}
+                {loadingCoverers ? 'Checking who’s free…' : coverers.length === 0 ? 'No one is free for this shift right now — your manager will see the request.' : `${coverers.length} teammate${coverers.length === 1 ? ' is' : 's are'} free, qualified and within the rules — only they get notified.`}
               </p>
             </div>
           )}

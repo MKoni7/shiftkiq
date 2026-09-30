@@ -200,7 +200,7 @@ export default function TeamAvailability() {
                 {missingWorkers.map((w) => w.name).join(', ')}
               </p>
               <p className="text-xs text-amber-500 mt-1">
-                Click their name below to set it for them, or they won't be assigned shifts.
+                They get a weekly reminder. Until they set it, the scheduler treats them as available any time — click a name to set it for them.
               </p>
             </div>
           </div>
@@ -251,11 +251,11 @@ export default function TeamAvailability() {
                                 <div
                                   key={si}
                                   className={`text-xs rounded px-1.5 py-0.5 font-medium ${
-                                    s.source === 'template'
+                                    s.source !== 'weekly'
                                       ? 'bg-brand-50 text-brand-600 border border-dashed border-brand-200'
                                       : 'bg-green-50 text-green-700'
                                   }`}
-                                  title={s.source === 'template' ? 'From standing template' : 'Week-specific'}
+                                  title={s.source !== 'weekly' ? 'Their own availability' : 'Manager override for this week'}
                                 >
                                   {formatTime(s.start_time)}–{formatTime(s.end_time)}
                                 </div>
@@ -285,10 +285,10 @@ export default function TeamAvailability() {
 
           <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 flex items-center gap-4 text-xs text-slate-500">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-3 h-3 rounded bg-green-50 border border-green-200" /> Week-specific
+              <span className="inline-block w-3 h-3 rounded bg-green-50 border border-green-200" /> Manager override (this week)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-3 h-3 rounded bg-brand-50 border border-dashed border-brand-200" /> From template
+              <span className="inline-block w-3 h-3 rounded bg-brand-50 border border-dashed border-brand-200" /> Their own availability
             </span>
           </div>
         </div>
@@ -324,7 +324,7 @@ export default function TeamAvailability() {
                           <span
                             key={si}
                             className={`text-xs rounded px-1.5 py-0.5 font-medium ${
-                              s.source === 'template'
+                              s.source !== 'weekly'
                                 ? 'bg-brand-50 text-brand-600 border border-dashed border-brand-200'
                                 : 'bg-green-50 text-green-700'
                             }`}
