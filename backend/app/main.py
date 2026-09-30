@@ -28,6 +28,7 @@ from app.routers import (
     time_clock,
     roles,
     scheduling_settings,
+    availability_periods,
 )
 
 # Create all tables
@@ -52,6 +53,7 @@ app.include_router(users.router, prefix="/api/users", tags=["Users"])
 app.include_router(worker_types.router, prefix="/api/worker-types", tags=["Worker Types"])
 app.include_router(shifts.router, prefix="/api/shifts", tags=["Shifts"])
 app.include_router(availability.router, prefix="/api/availability", tags=["Availability"])
+app.include_router(availability_periods.router, prefix="/api/availability", tags=["Availability Periods"])
 app.include_router(schedule.router, prefix="/api/schedules", tags=["Schedules"])
 app.include_router(time_off.router, prefix="/api/time-off", tags=["Time Off"])
 app.include_router(shift_swap.router, prefix="/api/shift-requests", tags=["Shift Swaps & Bids"])
@@ -67,6 +69,38 @@ app.include_router(news.router, prefix="/api/news", tags=["News Feed"])
 app.include_router(time_clock.router, prefix="/api/time-clock", tags=["Time Clock"])
 app.include_router(roles.router, prefix="/api/roles", tags=["Custom Roles"])
 app.include_router(scheduling_settings.router, prefix="/api/org-settings", tags=["Scheduling Rules"])
+
+
+@app.on_event("startup")
+async def _start_daily_jobs():
+    """Send availability reminders once a day without needing cron.
+
+    Disable with ENABLE_DAILY_JOBS=false (e.g. when running several workers
+    and calling /api/availability/reminders/run from cron instead).
+    """
+    import asyncio
+    import logging
+    import os
+
+    if os.getenv("ENABLE_DAILY_JOBS", "true").lower() in ("0", "false", "no"):
+        return
+
+    async def loop():
+        from app.core.database import SessionLocal
+        from app.routers.availability_periods import send_availability_reminders
+
+        while True:
+            db = SessionLocal()
+            try:
+                n = send_availability_reminders(db)
+                logging.getLogger("uvicorn.error").info("Availability reminders sent: %s", n)
+            except Exception:  # never crash the API because of a background job
+                logging.getLogger("uvicorn.error").exception("Availability reminder job failed")
+            finally:
+                db.close()
+            await asyncio.sleep(24 * 3600)
+
+    asyncio.get_event_loop().create_task(loop())
 
 
 @app.get("/api/health", tags=["Health"])

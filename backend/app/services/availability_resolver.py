@@ -16,7 +16,7 @@ that day — never "available anytime".
 
 from __future__ import annotations
 
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from sqlalchemy.orm import Session
@@ -29,6 +29,16 @@ from app.models.availability import (
 )
 
 Window = Tuple[time, time]
+
+
+class _Period:
+    __slots__ = ("start_date", "end_date", "slots", "created_at")
+
+    def __init__(self, start_date, end_date, slots, created_at=None):
+        self.start_date = start_date
+        self.end_date = end_date
+        self.slots = slots
+        self.created_at = created_at or datetime.min
 
 
 def monday_of(d: date) -> date:
@@ -62,16 +72,22 @@ class AvailabilityResolver:
         ):
             self.exceptions.setdefault(x.worker_id, []).append((x.start_date, x.end_date))
 
-        # 3. Periods overlapping the range
-        self.periods: Dict[str, List[AvailabilityPeriod]] = {}
+        # 3. Periods overlapping the range — copied into plain tuples so this
+        #    resolver is a snapshot (used for before/after comparisons)
+        self.periods: Dict[str, List[_Period]] = {}
         for p in db.query(AvailabilityPeriod).filter(
             AvailabilityPeriod.worker_id.in_(ids),
             AvailabilityPeriod.start_date <= end,
         ):
             if p.end_date is None or p.end_date >= start:
-                self.periods.setdefault(p.worker_id, []).append(p)
+                self.periods.setdefault(p.worker_id, []).append(_Period(
+                    p.start_date, p.end_date,
+                    [(sl.day_of_week, sl.start_time, sl.end_time) for sl in p.slots],
+                    p.created_at,
+                ))
         for plist in self.periods.values():
-            plist.sort(key=lambda p: p.start_date, reverse=True)  # newest first wins
+            # Latest start wins; for the same start, the most recently saved wins
+            plist.sort(key=lambda p: (p.start_date, p.created_at), reverse=True)
 
         # 4. Legacy templates (any row at all = the worker has submitted one)
         self.templates: Dict[str, List[Tuple[int, time, time]]] = {}
@@ -98,7 +114,7 @@ class AvailabilityResolver:
 
         for p in self.periods.get(worker_id, []):
             if p.start_date <= d and (p.end_date is None or d <= p.end_date):
-                return [(sl.start_time, sl.end_time) for sl in p.slots if sl.day_of_week == dow]
+                return [(st, en) for day, st, en in p.slots if day == dow]
 
         if worker_id in self.has_template:
             return [(s, e) for day, s, e in self.templates.get(worker_id, []) if day == dow]
