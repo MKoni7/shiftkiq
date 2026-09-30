@@ -49,3 +49,6 @@ ios/DerivedData/
 xcuserdata/
 *.xcscmblueprint
 *.xccheckout
+
+# Local launcher
+.venv-local/
