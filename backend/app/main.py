@@ -108,3 +108,31 @@ async def _start_daily_jobs():
 @app.get("/api/health", tags=["Health"])
 def health_check():
     return {"status": "healthy", "service": "Shiftkiq API", "version": "1.0.0"}
+
+
+# ── Optional: serve the built web app from this same server ─────────────────
+# Set SERVE_FRONTEND_DIR=../frontend/dist to run everything on one port
+# (used by the one-click local launcher; production uses nginx instead).
+def _mount_frontend():
+    import os
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    dist = os.getenv("SERVE_FRONTEND_DIR")
+    if not dist or not (Path(dist) / "index.html").exists():
+        return
+    dist_path = Path(dist).resolve()
+    if (dist_path / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=dist_path / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        candidate = (dist_path / full_path).resolve()
+        if full_path and candidate.is_file() and dist_path in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(dist_path / "index.html")
+
+
+_mount_frontend()

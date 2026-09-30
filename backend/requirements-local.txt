@@ -1,0 +1,12 @@
+# Unpinned requirements for running locally on any recent Python (3.10 – 3.13+).
+# Production keeps using requirements.txt.
+fastapi>=0.110
+uvicorn>=0.29
+sqlalchemy>=2.0.30
+pydantic[email]>=2.8
+pydantic-settings>=2.3
+python-jose[cryptography]>=3.3
+bcrypt>=4.0
+python-multipart>=0.0.9
+python-dotenv>=1.0
+stripe>=15.0.0
