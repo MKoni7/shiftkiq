@@ -83,8 +83,14 @@ class State:
         self.shift_of_block[shift.id] = shift
 
 
-def check_eligibility(worker: User, shift, ctx: Context, state: State) -> Optional[str]:
-    """Return None if *worker* can take *shift*, else a short plain-English reason."""
+def check_eligibility(
+    worker: User, shift, ctx: Context, state: State, check_availability: bool = True
+) -> Optional[str]:
+    """Return None if *worker* can take *shift*, else a short plain-English reason.
+
+    check_availability=False is used when a worker volunteers for a shift
+    (their usual availability shouldn't stop them picking up extra work).
+    """
     if shift.worker_type_id not in ctx.worker_types.get(worker.id, set()):
         return "doesn't have this role"
 
@@ -94,7 +100,7 @@ def check_eligibility(worker: User, shift, ctx: Context, state: State) -> Option
     if shift.date in ctx.time_off.get(worker.id, set()):
         return "has approved time off"
 
-    if not ctx.resolver.can_work(worker.id, shift.date, shift.start_time, shift.end_time):
+    if check_availability and not ctx.resolver.can_work(worker.id, shift.date, shift.start_time, shift.end_time):
         return "not available then"
 
     new = lr.block_for(shift)

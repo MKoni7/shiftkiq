@@ -498,6 +498,10 @@ def claim_shift(
         user_wt_id_set.add(current_user.worker_type_id)
     if shift.worker_type_id not in user_wt_id_set:
         raise HTTPException(status_code=400, detail="Worker type mismatch")
+    from app.services.swap_eligibility import why_not
+    reason = why_not(db, shift, current_user, voluntary=True)
+    if reason:
+        raise HTTPException(status_code=400, detail=f"You can't take this shift: {reason}")
 
     shift.assigned_to = current_user.id
     shift.status = "assigned"
