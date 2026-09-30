@@ -9,6 +9,7 @@ import type { Holiday } from '../../api/holidays'
 import { scheduleApi, algorithmApi, errorMessage } from '../../api/schedule'
 import AssistantPanel from '../../components/schedule/AssistantPanel'
 import ComplianceBadge from '../../components/schedule/ComplianceBadge'
+import PeopleRoster from '../../components/schedule/PeopleRoster'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import Badge from '../../components/common/Badge'
@@ -51,6 +52,14 @@ export default function ScheduleBuilder() {
   const [budgetLimit, setBudgetLimit] = useState('')
   const [aiResult, setAiResult] = useState<AlgorithmResult | null>(null)
   const [showAssistant, setShowAssistant] = useState(false)
+  // "people" = staff-by-day roster (default), "shifts" = the original shift cards
+  const [layout, setLayoutState] = useState<'people' | 'shifts'>(() => {
+    try { return (localStorage.getItem('schedule-layout') as 'people' | 'shifts') || 'people' } catch { return 'people' }
+  })
+  const setLayout = (l: 'people' | 'shifts') => {
+    setLayoutState(l)
+    try { localStorage.setItem('schedule-layout', l) } catch { /* ignore */ }
+  }
   const [showMore, setShowMore] = useState(false)
   const [confirmReplacePublished, setConfirmReplacePublished] = useState(false)
 
@@ -468,6 +477,19 @@ export default function ScheduleBuilder() {
               </button>
             ))}
           </div>
+          {viewRange !== '1m' && (
+            <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
+              {(['people', 'shifts'] as const).map((l) => (
+                <button
+                  key={l}
+                  onClick={() => setLayout(l)}
+                  className={`px-2.5 py-1.5 font-medium transition-colors ${layout === l ? 'bg-slate-800 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                >
+                  {l === 'people' ? 'By person' : 'By shift'}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="text-sm text-slate-500">Filled: <strong className={coverage >= 80 ? 'text-green-600' : 'text-amber-600'}>{coverage}%</strong></span>
           <ComplianceBadge weekStart={toISODateString(weekStart)} />
           <button onClick={handleCopyLastWeek} className="btn-secondary text-xs flex items-center gap-1.5">
@@ -700,6 +722,10 @@ export default function ScheduleBuilder() {
         </div>
       ))}
 
+      {viewRange !== '1m' && layout === 'people' ? (
+        <PeopleRoster days={days} shifts={shifts} />
+      ) : (
+      <>
       {/* Calendar grid — desktop */}
       <div className="card overflow-hidden hidden sm:block">
         {viewRange === '1m' ? (
@@ -982,6 +1008,8 @@ export default function ScheduleBuilder() {
           )
         })}
       </div>
+      </>
+      )}
 
       {/* Delete confirmation modal */}
       <Modal isOpen={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} title="Delete all shifts">

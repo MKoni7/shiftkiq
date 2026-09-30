@@ -380,6 +380,43 @@ def delete_shift(
     db.commit()
 
 
+@router.post("/{shift_id}/add-person")
+def add_person_to_shift(
+    shift_id: str,
+    user_id: str = Query(..., description="Employee to add"),
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    """Fill one more position on a multi-person shift (e.g. the 2nd of '2 × Grill')."""
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id, Shift.organization_id == current_user.organization_id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    ensure_in_org(db, current_user.organization_id, user_ids=[user_id])
+    if not shift.assigned_to:
+        shift.assigned_to = user_id
+        shift.status = "assigned"
+        target = shift
+    else:
+        target = Shift(
+            organization_id=shift.organization_id, worker_type_id=shift.worker_type_id,
+            schedule_id=shift.schedule_id, template_id=shift.template_id, title=shift.title,
+            date=shift.date, start_time=shift.start_time, end_time=shift.end_time,
+            location=shift.location, notes=shift.notes, required_count=1,
+            status="assigned", assigned_to=user_id,
+        )
+        db.add(target)
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="assign", entity_type="shift", entity_id=shift.id,
+        description=f"{current_user.full_name} added someone to '{shift.title}' on {shift.date}",
+    )
+    db.commit()
+    db.refresh(target)
+    return _enrich_shift(target)
+
+
 @router.post("/{shift_id}/open-for-pickup")
 def open_shift_for_pickup(
     shift_id: str,

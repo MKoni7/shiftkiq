@@ -15,6 +15,9 @@ export const shiftsApi = {
 
   remove: (id: string) => api.delete(`/shifts/${id}`),
 
+  addPerson: (id: string, user_id: string) =>
+    api.post<Shift>(`/shifts/${id}/add-person`, null, { params: { user_id } }).then((r) => r.data),
+
   openForPickup: (id: string) =>
     api.post<Shift>(`/shifts/${id}/open-for-pickup`).then((r) => r.data),
 

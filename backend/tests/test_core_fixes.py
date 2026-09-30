@@ -198,3 +198,17 @@ def test_compliance_endpoint_groups_notes(client, make, db):
     rules = sorted(x["rule"] for x in r["warnings"])
     assert rules == ["meal_break", "minimum_wage"]          # one meal-break line, not three
     assert "Mon, Tue, Wed" in next(x for x in r["warnings"] if x["rule"] == "meal_break")["message"]
+
+
+def test_add_person_to_multi_person_shift(client, make, db):
+    org = make.org()
+    grill = make.role(org, "Grill")
+    m = make.user(org, "Mgr", role="manager")
+    a, b = make.user(org, "Ann", types=[grill]), make.user(org, "Ben", types=[grill])
+    s = Shift(organization_id=org.id, worker_type_id=grill.id, title="Rush", date=WEEK,
+              start_time=time(11), end_time=time(15), required_count=2, status="assigned", assigned_to=a.id)
+    db.add(s)
+    db.commit()
+    r = client.post(f"/api/shifts/{s.id}/add-person?user_id={b.id}", headers=auth(m))
+    assert r.status_code == 200 and r.json()["assigned_to"] == b.id
+    assert db.query(Shift).filter(Shift.date == WEEK).count() == 2
