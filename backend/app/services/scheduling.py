@@ -82,6 +82,13 @@ class State:
         self.blocks.setdefault(worker_id, []).append(lr.block_for(shift))
         self.shift_of_block[shift.id] = shift
 
+    def remove(self, shift, worker_id: str):
+        wids = self.assignments.get(shift.id, [])
+        if worker_id in wids:
+            wids.remove(worker_id)
+            self.hours[worker_id] = max(0.0, self.hours.get(worker_id, 0.0) - _shift_hours(shift))
+            self.blocks[worker_id] = [b for b in self.blocks.get(worker_id, []) if b.shift_id != shift.id]
+
 
 def check_eligibility(
     worker: User, shift, ctx: Context, state: State, check_availability: bool = True

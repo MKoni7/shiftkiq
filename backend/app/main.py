@@ -29,6 +29,7 @@ from app.routers import (
     roles,
     scheduling_settings,
     availability_periods,
+    schedule_assistant,
 )
 
 # Create all tables
@@ -68,6 +69,7 @@ app.include_router(holidays.router, prefix="/api/holidays", tags=["Holidays"])
 app.include_router(news.router, prefix="/api/news", tags=["News Feed"])
 app.include_router(time_clock.router, prefix="/api/time-clock", tags=["Time Clock"])
 app.include_router(roles.router, prefix="/api/roles", tags=["Custom Roles"])
+app.include_router(schedule_assistant.router, prefix="/api/schedule-assistant", tags=["Schedule Assistant"])
 app.include_router(scheduling_settings.router, prefix="/api/org-settings", tags=["Scheduling Rules"])
 
 
