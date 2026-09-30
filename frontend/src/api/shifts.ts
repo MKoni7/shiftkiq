@@ -1,0 +1,51 @@
+import api from '../lib/axios'
+import type { Shift, ShiftTemplate } from '../types'
+
+export const shiftsApi = {
+  list: (params?: { week_start?: string; week_end?: string; open_only?: boolean }) =>
+    api.get<Shift[]>('/shifts/', { params }).then((r) => r.data),
+
+  listOpen: () => api.get<Shift[]>('/shifts/open').then((r) => r.data),
+
+  create: (payload: Partial<Shift>) =>
+    api.post<Shift>('/shifts/', payload).then((r) => r.data),
+
+  update: (id: string, payload: Partial<Shift>) =>
+    api.put<Shift>(`/shifts/${id}`, payload).then((r) => r.data),
+
+  remove: (id: string) => api.delete(`/shifts/${id}`),
+
+  openForPickup: (id: string) =>
+    api.post<Shift>(`/shifts/${id}/open-for-pickup`).then((r) => r.data),
+
+  sickCall: (id: string) =>
+    api.post<Shift>(`/shifts/${id}/sick-call`).then((r) => r.data),
+
+  claim: (id: string) =>
+    api.post<Shift>(`/shifts/${id}/claim`).then((r) => r.data),
+
+  callOut: (id: string, reason = 'Sick') =>
+    api.post<Shift>(`/shifts/${id}/call-out`, null, { params: { reason } }).then((r) => r.data),
+
+  listCallOuts: (days = 7) =>
+    api.get<(Shift & { original_worker_name?: string })[]>('/shifts/call-outs', { params: { days } }).then((r) => r.data),
+
+  submitHandover: (id: string, notes: string) =>
+    api.put(`/shifts/${id}/handover`, null, { params: { notes } }).then((r) => r.data),
+
+  deleteWeek: (params: { week_start: string; week_end: string }) =>
+    api.delete<{ deleted: number }>('/shifts/week', { params }).then((r) => r.data),
+
+  propagateWeek: (week_start: string) =>
+    api.post<{ propagated: boolean; shifts_created: number; source_week?: string; reason?: string }>(
+      '/shifts/propagate-week', null, { params: { week_start } }
+    ).then((r) => r.data),
+
+  // Templates
+  listTemplates: () => api.get<ShiftTemplate[]>('/shifts/templates').then((r) => r.data),
+  createTemplate: (payload: Partial<ShiftTemplate>) =>
+    api.post('/shifts/templates', payload).then((r) => r.data),
+  updateTemplate: (id: string, payload: Partial<ShiftTemplate>) =>
+    api.put(`/shifts/templates/${id}`, payload).then((r) => r.data),
+  deleteTemplate: (id: string) => api.delete(`/shifts/templates/${id}`),
+}

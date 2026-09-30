@@ -1,0 +1,524 @@
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Plus, Trash2, FileText, X, Pencil, Shield } from 'lucide-react'
+import { shiftsApi } from '../../api/shifts'
+import { workerTypesApi } from '../../api/workerTypes'
+import { rolesApi } from '../../api/roles'
+import { PageLoader } from '../../components/common/LoadingSpinner'
+import Modal from '../../components/common/Modal'
+import toast from 'react-hot-toast'
+import { useForm } from 'react-hook-form'
+import { DAY_NAMES } from '../../lib/utils'
+import type { WorkerType, ShiftTemplate, CustomRole } from '../../types'
+
+const TIME_OPTIONS: string[] = (() => {
+  const opts: string[] = []
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      opts.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
+    }
+  }
+  return opts
+})()
+
+function formatTimeOption(t: string): string {
+  const [hStr, mStr] = t.split(':')
+  const h = parseInt(hStr, 10)
+  const m = parseInt(mStr, 10)
+  const period = h >= 12 ? 'PM' : 'AM'
+  const displayH = h === 0 ? 12 : h > 12 ? h - 12 : h
+  return `${displayH}:${String(m).padStart(2, '0')} ${period}`
+}
+
+interface TmplForm {
+  name: string
+  start_time: string
+  end_time: string
+  location: string
+}
+
+interface EditForm {
+  name: string
+  day_of_week: number
+  start_time: string
+  end_time: string
+  location: string
+}
+
+interface Slot {
+  worker_type_id: string
+  count: number
+}
+
+interface RoleReq {
+  custom_role_id: string
+  required_count: number
+  name?: string
+  color?: string
+}
+
+export default function ShiftTemplates() {
+  const qc = useQueryClient()
+  const [showAdd, setShowAdd] = useState(false)
+  const [editingTemplate, setEditingTemplate] = useState<ShiftTemplate | null>(null)
+  const [selectedDays, setSelectedDays] = useState<number[]>([])
+  const [slots, setSlots] = useState<Slot[]>([])
+  const [editSlots, setEditSlots] = useState<Slot[]>([])
+  const [flexibleRoles, setFlexibleRoles] = useState(false)
+  const [editFlexibleRoles, setEditFlexibleRoles] = useState(false)
+  const [roleReqs, setRoleReqs] = useState<RoleReq[]>([])
+  const [editRoleReqs, setEditRoleReqs] = useState<RoleReq[]>([])
+  const [submitting, setSubmitting] = useState(false)
+  const { register, handleSubmit, reset } = useForm<TmplForm>()
+  const { register: registerEdit, handleSubmit: handleEditSubmit, reset: resetEdit } = useForm<EditForm>()
+
+  const { data: templates = [], isLoading } = useQuery({ queryKey: ['templates'], queryFn: shiftsApi.listTemplates })
+  const { data: workerTypes = [] } = useQuery({ queryKey: ['worker-types'], queryFn: workerTypesApi.list })
+  const { data: customRoles = [] } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
+
+  const deleteMut = useMutation({
+    mutationFn: shiftsApi.deleteTemplate,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); toast.success('Template deleted') },
+  })
+
+  const updateMut = useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      shiftsApi.updateTemplate(id, payload as Partial<ShiftTemplate>),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['templates'] })
+      toast.success('Template updated')
+      setEditingTemplate(null)
+    },
+    onError: () => toast.error('Failed to update template'),
+  })
+
+  // -- Slot helpers for create --
+  const addSlot = () => {
+    if (workerTypes.length === 0) return
+    setSlots((prev) => [...prev, { worker_type_id: workerTypes[0].id, count: 1 }])
+  }
+  const updateSlot = (idx: number, field: keyof Slot, value: string | number) => {
+    setSlots((prev) => prev.map((s, i) => i === idx ? { ...s, [field]: value } : s))
+  }
+  const removeSlot = (idx: number) => {
+    setSlots((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  // -- Slot helpers for edit --
+  const addEditSlot = () => {
+    if (workerTypes.length === 0) return
+    setEditSlots((prev) => [...prev, { worker_type_id: workerTypes[0].id, count: 1 }])
+  }
+  const updateEditSlot = (idx: number, field: keyof Slot, value: string | number) => {
+    setEditSlots((prev) => prev.map((s, i) => i === idx ? { ...s, [field]: value } : s))
+  }
+  const removeEditSlot = (idx: number) => {
+    setEditSlots((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  // -- Create: one template per selected day, with all slots embedded --
+  const onSubmit = async (d: TmplForm) => {
+    if (selectedDays.length === 0) { toast.error('Pick at least one day'); return }
+    if (slots.length === 0) { toast.error('Add at least one worker type'); return }
+    setSubmitting(true)
+    try {
+      for (const day of selectedDays) {
+        await shiftsApi.createTemplate({
+          name: d.name,
+          day_of_week: day,
+          start_time: d.start_time,
+          end_time: d.end_time,
+          location: d.location || undefined,
+          slots: slots.map((s) => ({ worker_type_id: s.worker_type_id, required_count: s.count })),
+          role_requirements: roleReqs.filter((r) => r.required_count > 0),
+          flexible_roles: flexibleRoles,
+        } as unknown as Partial<ShiftTemplate>)
+      }
+      qc.invalidateQueries({ queryKey: ['templates'] })
+      toast.success(`Created template for ${selectedDays.length} day${selectedDays.length !== 1 ? 's' : ''}`)
+      setShowAdd(false)
+      reset()
+      setSelectedDays([])
+      setSlots([])
+      setRoleReqs([])
+      setFlexibleRoles(false)
+    } catch { toast.error('Some templates failed to create') }
+    setSubmitting(false)
+  }
+
+  // -- Edit --
+  const openEdit = (tmpl: ShiftTemplate) => {
+    setEditingTemplate(tmpl)
+    resetEdit({
+      name: tmpl.name,
+      day_of_week: tmpl.day_of_week,
+      start_time: tmpl.start_time?.slice(0, 5) ?? '',
+      end_time: tmpl.end_time?.slice(0, 5) ?? '',
+      location: tmpl.location ?? '',
+    })
+    setEditFlexibleRoles(tmpl.flexible_roles ?? false)
+    if (tmpl.slots && tmpl.slots.length > 0) {
+      setEditSlots(tmpl.slots.map((s) => ({ worker_type_id: s.worker_type_id, count: s.required_count })))
+    } else {
+      setEditSlots(tmpl.worker_type_id ? [{ worker_type_id: tmpl.worker_type_id, count: tmpl.required_count ?? 1 }] : [])
+    }
+    setEditRoleReqs(tmpl.role_requirements?.map((r) => ({ custom_role_id: r.custom_role_id, required_count: r.required_count, name: r.custom_role_name ?? undefined, color: r.custom_role_color ?? undefined })) ?? [])
+  }
+
+  const onEditSubmit = (d: EditForm) => {
+    if (!editingTemplate) return
+    if (editSlots.length === 0) { toast.error('Add at least one worker type'); return }
+    updateMut.mutate({
+      id: editingTemplate.id,
+      payload: {
+        name: d.name,
+        day_of_week: d.day_of_week,
+        start_time: d.start_time,
+        end_time: d.end_time,
+        location: d.location || undefined,
+        slots: editSlots.map((s) => ({ worker_type_id: s.worker_type_id, required_count: s.count })),
+        role_requirements: editRoleReqs.filter((r) => r.required_count > 0),
+        flexible_roles: editFlexibleRoles,
+      },
+    })
+  }
+
+  // -- Duplicate --
+  const duplicateTemplate = async (tmpl: ShiftTemplate, targetDay: number) => {
+    try {
+      await shiftsApi.createTemplate({
+        name: tmpl.name,
+        day_of_week: targetDay,
+        start_time: tmpl.start_time,
+        end_time: tmpl.end_time,
+        location: tmpl.location ?? undefined,
+        slots: (tmpl.slots?.length ? tmpl.slots : []).map((s) => ({
+          worker_type_id: s.worker_type_id,
+          required_count: s.required_count,
+        })),
+      } as unknown as Partial<ShiftTemplate>)
+      qc.invalidateQueries({ queryKey: ['templates'] })
+      toast.success('Template copied')
+    } catch { toast.error('Copy failed') }
+  }
+
+  const openAdd = () => {
+    reset()
+    setSelectedDays([])
+    setSlots(workerTypes.length > 0 ? [{ worker_type_id: workerTypes[0].id, count: 1 }] : [])
+    setRoleReqs([])
+    setFlexibleRoles(false)
+    setShowAdd(true)
+  }
+
+  if (isLoading) return <PageLoader />
+
+  const byDay: Record<number, ShiftTemplate[]> = {}
+  templates.forEach((t) => { byDay[t.day_of_week] = [...(byDay[t.day_of_week] ?? []), t] })
+
+  // Slot picker UI shared between create and edit
+  const renderSlotPicker = (
+    currentSlots: Slot[],
+    onUpdate: (idx: number, field: keyof Slot, value: string | number) => void,
+    onRemove: (idx: number) => void,
+    onAdd: () => void,
+  ) => (
+    <div>
+      <label className="label">Staff needed</label>
+      <div className="space-y-2">
+        {currentSlots.map((slot, idx) => (
+          <div key={idx} className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              value={slot.count}
+              onChange={(e) => onUpdate(idx, 'count', Math.max(1, Number(e.target.value)))}
+              className="input w-16 text-center"
+            />
+            <span className="text-sm text-slate-500">×</span>
+            <select
+              value={slot.worker_type_id}
+              onChange={(e) => onUpdate(idx, 'worker_type_id', e.target.value)}
+              className="input flex-1"
+            >
+              {workerTypes.map((wt: WorkerType) => (
+                <option key={wt.id} value={wt.id}>{wt.name}</option>
+              ))}
+            </select>
+            {currentSlots.length > 1 && (
+              <button type="button" onClick={() => onRemove(idx)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg">
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={onAdd} className="text-xs text-brand-600 hover:text-brand-700 font-medium">
+          + Add another worker type
+        </button>
+      </div>
+    </div>
+  )
+
+  // Role requirement picker
+  const renderRoleReqPicker = (
+    currentReqs: RoleReq[],
+    setReqs: React.Dispatch<React.SetStateAction<RoleReq[]>>,
+  ) => {
+    if (customRoles.length === 0) return null
+    const usedIds = new Set(currentReqs.map((r) => r.custom_role_id))
+    const availableRoles = customRoles.filter((cr: CustomRole) => !usedIds.has(cr.id))
+    return (
+      <div>
+        <label className="label flex items-center gap-1.5"><Shield size={13} className="text-slate-400" /> Privilege requirements (optional)</label>
+        <div className="space-y-2">
+          {currentReqs.map((req, idx) => {
+            const roleName = req.name ?? customRoles.find((cr: CustomRole) => cr.id === req.custom_role_id)?.name ?? req.custom_role_id
+            const roleColor = req.color ?? customRoles.find((cr: CustomRole) => cr.id === req.custom_role_id)?.color ?? '#6366f1'
+            return (
+              <div key={idx} className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  value={req.required_count}
+                  onChange={(e) => setReqs((prev) => prev.map((r, i) => i === idx ? { ...r, required_count: Math.max(1, Number(e.target.value)) } : r))}
+                  className="input w-16 text-center"
+                />
+                <span className="text-sm text-slate-500">×</span>
+                <div className="flex items-center gap-1.5 flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: roleColor }} />
+                  <span className="text-sm text-slate-700">{roleName}</span>
+                </div>
+                <button type="button" onClick={() => setReqs((prev) => prev.filter((_, i) => i !== idx))} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg">
+                  <X size={14} />
+                </button>
+              </div>
+            )
+          })}
+          {availableRoles.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                if (!e.target.value) return
+                const picked = customRoles.find((cr: CustomRole) => cr.id === e.target.value)
+                setReqs((prev) => [...prev, { custom_role_id: e.target.value, required_count: 1, name: picked?.name, color: picked?.color }])
+                e.target.value = ''
+              }}
+              className="text-xs border border-dashed border-slate-300 rounded-lg px-2 py-1.5 text-slate-500 bg-white cursor-pointer hover:border-brand-400 w-full"
+            >
+              <option value="">+ Require a privilege level…</option>
+              {availableRoles.map((cr: CustomRole) => (
+                <option key={cr.id} value={cr.id}>{cr.name}</option>
+              ))}
+            </select>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Display slots summary for a template
+  const slotSummary = (t: ShiftTemplate) => {
+    if (t.slots && t.slots.length > 0) {
+      return t.slots.map((s) => `${s.required_count}× ${s.worker_type_name}`).join(', ')
+    }
+    return `${t.required_count ?? 1}× ${t.worker_type_name ?? 'Unknown'}`
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-slate-500">Define recurring shift patterns. Use "Generate from templates" in the AI Scheduler to instantly create a week's worth of shifts.</p>
+        </div>
+        <button onClick={openAdd} className="btn-primary">
+          <Plus size={16} /> New Template
+        </button>
+      </div>
+
+      {templates.length === 0 && (
+        <div className="card p-10 text-center">
+          <FileText size={32} className="text-slate-300 mx-auto mb-2" />
+          <p className="text-slate-500 text-sm">No templates yet. Create your first recurring shift pattern.</p>
+        </div>
+      )}
+
+      {DAY_NAMES.map((day, idx) => {
+        const dayTemplates = byDay[idx] ?? []
+        if (dayTemplates.length === 0) return null
+        return (
+          <div key={idx} className="card overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
+              <h3 className="text-sm font-semibold text-slate-700">{day}</h3>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {dayTemplates.map((t) => (
+                <div key={t.id} className="flex items-center gap-4 px-4 py-3">
+                  <div className="flex gap-0.5 shrink-0">
+                    {(t.slots?.length ? t.slots : [{ worker_type_color: t.worker_type_color }]).map((s, i) => (
+                      <div
+                        key={i}
+                        className="w-2 h-10 rounded-full"
+                        style={{ backgroundColor: s.worker_type_color ?? '#6366f1' }}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-slate-800">{t.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {t.start_time.slice(0, 5)} – {t.end_time.slice(0, 5)} • {slotSummary(t)}
+                      {t.location && ` • ${t.location}`}
+                      {(t.role_requirements?.length ?? 0) > 0 && ` • ${t.role_requirements.map((r) => `${r.required_count}× ${r.custom_role_name ?? r.custom_role_id}`).join(', ')}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button onClick={() => openEdit(t)} className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg" title="Edit">
+                      <Pencil size={14} />
+                    </button>
+                    <select
+                      defaultValue=""
+                      onChange={(e) => { if (e.target.value) { duplicateTemplate(t, Number(e.target.value)); e.target.value = '' } }}
+                      className="text-xs border border-slate-200 rounded-lg px-1.5 py-1 text-slate-500 bg-white cursor-pointer hover:border-slate-300"
+                    >
+                      <option value="" disabled>Copy to…</option>
+                      {DAY_NAMES.map((d, i) => i !== idx && <option key={i} value={i}>{d}</option>)}
+                    </select>
+                    <button onClick={() => deleteMut.mutate(t.id)} className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+
+      {/* Create Modal */}
+      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="New Shift Template">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+          <div>
+            <label className="label">Template name</label>
+            <input {...register('name', { required: true })} className="input" placeholder="e.g. Morning Shift" />
+          </div>
+          <div>
+            <label className="label">Days</label>
+            <div className="flex gap-1.5">
+              {DAY_NAMES.map((d, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setSelectedDays((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i])}
+                  className={`flex-1 py-2 text-xs font-medium rounded-lg border transition-colors ${
+                    selectedDays.includes(i)
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-white text-slate-600 border-slate-200 hover:border-brand-300'
+                  }`}
+                >
+                  {d.slice(0, 3)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label">Start</label>
+              <select {...register('start_time', { required: true })} className="input">
+                {TIME_OPTIONS.map(t => (
+                  <option key={t} value={t}>{formatTimeOption(t)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">End</label>
+              <select {...register('end_time', { required: true })} className="input">
+                {TIME_OPTIONS.map(t => (
+                  <option key={t} value={t}>{formatTimeOption(t)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {renderSlotPicker(slots, updateSlot, removeSlot, addSlot)}
+          {renderRoleReqPicker(roleReqs, setRoleReqs)}
+          <div>
+            <label className="label">Location (optional)</label>
+            <input {...register('location')} className="input" placeholder="e.g. Main floor" />
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={flexibleRoles}
+              onChange={(e) => setFlexibleRoles(e.target.checked)}
+              className="accent-brand-600"
+            />
+            <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
+          </label>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" disabled={selectedDays.length === 0 || slots.length === 0 || submitting} className="btn-primary flex-1 justify-center">
+              {submitting ? 'Creating…' : selectedDays.length > 0 && slots.length > 0
+                ? `Create for ${selectedDays.length} day${selectedDays.length !== 1 ? 's' : ''}`
+                : 'Pick days & staff above'}
+            </button>
+            <button type="button" onClick={() => setShowAdd(false)} className="btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Modal */}
+      <Modal isOpen={!!editingTemplate} onClose={() => setEditingTemplate(null)} title="Edit Shift Template">
+        <form onSubmit={handleEditSubmit(onEditSubmit)} className="space-y-3">
+          <div>
+            <label className="label">Template name</label>
+            <input {...registerEdit('name', { required: true })} className="input" />
+          </div>
+          <div>
+            <label className="label">Day of week</label>
+            <select {...registerEdit('day_of_week', { valueAsNumber: true })} className="input">
+              {DAY_NAMES.map((d, i) => (
+                <option key={i} value={i}>{d}</option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="label">Start</label>
+              <select {...registerEdit('start_time', { required: true })} className="input">
+                {TIME_OPTIONS.map(t => (
+                  <option key={t} value={t}>{formatTimeOption(t)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label">End</label>
+              <select {...registerEdit('end_time', { required: true })} className="input">
+                {TIME_OPTIONS.map(t => (
+                  <option key={t} value={t}>{formatTimeOption(t)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {renderSlotPicker(editSlots, updateEditSlot, removeEditSlot, addEditSlot)}
+          {renderRoleReqPicker(editRoleReqs, setEditRoleReqs)}
+          <div>
+            <label className="label">Location (optional)</label>
+            <input {...registerEdit('location')} className="input" placeholder="e.g. Main floor" />
+          </div>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={editFlexibleRoles}
+              onChange={(e) => setEditFlexibleRoles(e.target.checked)}
+              className="accent-brand-600"
+            />
+            <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
+          </label>
+          <div className="flex gap-2 pt-2">
+            <button type="submit" disabled={updateMut.isPending || editSlots.length === 0} className="btn-primary flex-1 justify-center">
+              {updateMut.isPending ? 'Saving…' : 'Save Changes'}
+            </button>
+            <button type="button" onClick={() => setEditingTemplate(null)} className="btn-secondary">Cancel</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  )
+}

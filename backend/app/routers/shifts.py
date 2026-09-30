@@ -1,0 +1,715 @@
+from datetime import date, datetime, timedelta
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.dependencies import get_current_user, require_manager
+from app.models.shift import Shift
+from app.models.shift_template import ShiftTemplate
+from app.services.push_service import send_push_to_org, send_push_to_user
+from app.models.template_slot import TemplateSlot
+from app.models.template_role_requirement import TemplateRoleRequirement
+from app.models.user import User
+from app.schemas.shift import (
+    ShiftCreate,
+    ShiftResponse,
+    ShiftTemplateCreate,
+    ShiftTemplateResponse,
+    ShiftTemplateUpdate,
+    ShiftUpdate,
+    TemplateSlotIn,
+)
+from app.services.audit_service import log_action
+
+router = APIRouter()
+
+
+def _shift_hours(shift: Shift) -> float:
+    start = datetime.combine(date.today(), shift.start_time)
+    end = datetime.combine(date.today(), shift.end_time)
+    return max(0.0, (end - start).seconds / 3600)
+
+
+def _enrich_shift(shift: Shift) -> dict:
+    return {
+        "id": shift.id,
+        "organization_id": shift.organization_id,
+        "schedule_id": shift.schedule_id,
+        "template_id": shift.template_id,
+        "title": shift.title,
+        "date": shift.date,
+        "start_time": shift.start_time,
+        "end_time": shift.end_time,
+        "worker_type_id": shift.worker_type_id,
+        "worker_type_name": shift.worker_type_rel.name if shift.worker_type_rel else None,
+        "worker_type_color": shift.worker_type_rel.color if shift.worker_type_rel else None,
+        "required_count": shift.required_count,
+        "location": shift.location,
+        "notes": shift.notes,
+        "handover_notes": shift.handover_notes,
+        "status": shift.status,
+        "assigned_to": shift.assigned_to,
+        "assigned_worker_name": shift.assigned_worker.full_name if shift.assigned_worker else None,
+        "is_open_for_pickup": shift.is_open_for_pickup,
+        "is_urgent": shift.is_urgent,
+        "original_worker_id": shift.original_worker_id,
+        "call_out_reason": shift.call_out_reason,
+        "called_out_at": shift.called_out_at,
+        "duration_hours": _shift_hours(shift),
+        "created_at": shift.created_at,
+    }
+
+
+# ── Shift Templates ────────────────────────────────────────────────────────
+
+
+def _enrich_template(t: ShiftTemplate) -> dict:
+    return {
+        "id": t.id,
+        "organization_id": t.organization_id,
+        "name": t.name,
+        "day_of_week": t.day_of_week,
+        "start_time": t.start_time,
+        "end_time": t.end_time,
+        "worker_type_id": t.worker_type_id,
+        "worker_type_name": t.worker_type_rel.name if t.worker_type_rel else None,
+        "worker_type_color": t.worker_type_rel.color if t.worker_type_rel else None,
+        "required_count": t.required_count,
+        "location": t.location,
+        "notes": t.notes,
+        "flexible_roles": t.flexible_roles,
+        "slots": [
+            {
+                "id": s.id,
+                "worker_type_id": s.worker_type_id,
+                "worker_type_name": s.worker_type_rel.name if s.worker_type_rel else None,
+                "worker_type_color": s.worker_type_rel.color if s.worker_type_rel else None,
+                "required_count": s.required_count,
+            }
+            for s in (t.slots or [])
+        ],
+        "role_requirements": [
+            {
+                "id": r.id,
+                "custom_role_id": r.custom_role_id,
+                "custom_role_name": r.custom_role_rel.name if r.custom_role_rel else None,
+                "custom_role_color": r.custom_role_rel.color if r.custom_role_rel else None,
+                "required_count": r.required_count,
+            }
+            for r in (t.role_requirements or [])
+        ],
+        "created_at": t.created_at,
+    }
+
+
+@router.get("/templates", response_model=List[dict])
+def list_templates(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    templates = db.query(ShiftTemplate).filter(
+        ShiftTemplate.organization_id == current_user.organization_id
+    ).all()
+    return [_enrich_template(t) for t in templates]
+
+
+@router.post("/templates", status_code=status.HTTP_201_CREATED)
+def create_template(
+    payload: ShiftTemplateCreate,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    data = payload.model_dump(exclude={"slots", "role_requirements"})
+    # Fall back to the first slot's worker_type_id when top-level is missing
+    if not data.get("worker_type_id") and payload.slots:
+        data["worker_type_id"] = payload.slots[0].worker_type_id
+    tmpl = ShiftTemplate(organization_id=current_user.organization_id, **data)
+    db.add(tmpl)
+    db.flush()
+    if payload.slots:
+        for s in payload.slots:
+            tmpl.slots.append(TemplateSlot(
+                worker_type_id=s.worker_type_id,
+                required_count=s.required_count,
+            ))
+    if payload.role_requirements:
+        for rr in payload.role_requirements:
+            tmpl.role_requirements.append(TemplateRoleRequirement(
+                custom_role_id=rr.custom_role_id,
+                required_count=rr.required_count,
+            ))
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="create", entity_type="shift_template", entity_id=tmpl.id,
+        description=f"{current_user.full_name} created shift template '{payload.name}'",
+    )
+    db.commit()
+    tmpl = db.query(ShiftTemplate).filter(ShiftTemplate.id == tmpl.id).first()
+    return _enrich_template(tmpl)
+
+
+@router.put("/templates/{tmpl_id}")
+def update_template(
+    tmpl_id: str,
+    payload: ShiftTemplateUpdate,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    tmpl = db.query(ShiftTemplate).filter(
+        ShiftTemplate.id == tmpl_id,
+        ShiftTemplate.organization_id == current_user.organization_id,
+    ).first()
+    if not tmpl:
+        raise HTTPException(status_code=404, detail="Template not found")
+    update_data = payload.model_dump(exclude_unset=True, exclude={"slots", "role_requirements"})
+    for field, value in update_data.items():
+        setattr(tmpl, field, value)
+    if payload.slots is not None:
+        # Replace all slots
+        tmpl.slots.clear()
+        for s in payload.slots:
+            tmpl.slots.append(TemplateSlot(
+                worker_type_id=s.worker_type_id,
+                required_count=s.required_count,
+            ))
+    if payload.role_requirements is not None:
+        # Replace all role requirements
+        tmpl.role_requirements.clear()
+        for rr in payload.role_requirements:
+            tmpl.role_requirements.append(TemplateRoleRequirement(
+                custom_role_id=rr.custom_role_id,
+                required_count=rr.required_count,
+            ))
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="update", entity_type="shift_template", entity_id=tmpl_id,
+        description=f"{current_user.full_name} updated shift template '{tmpl.name}'",
+    )
+    db.commit()
+    tmpl = db.query(ShiftTemplate).filter(ShiftTemplate.id == tmpl_id).first()
+    return _enrich_template(tmpl)
+
+
+@router.delete("/templates/{tmpl_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_template(
+    tmpl_id: str,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    tmpl = db.query(ShiftTemplate).filter(
+        ShiftTemplate.id == tmpl_id,
+        ShiftTemplate.organization_id == current_user.organization_id,
+    ).first()
+    if not tmpl:
+        raise HTTPException(status_code=404, detail="Template not found")
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="delete", entity_type="shift_template", entity_id=tmpl_id,
+        description=f"{current_user.full_name} deleted shift template '{tmpl.name}'",
+    )
+    db.delete(tmpl)
+    db.commit()
+
+
+# ── Shift CRUD ─────────────────────────────────────────────────────────────
+
+
+@router.get("/", response_model=List[dict])
+def list_shifts(
+    week_start: Optional[date] = Query(None),
+    week_end: Optional[date] = Query(None),
+    open_only: bool = False,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Shift).filter(Shift.organization_id == current_user.organization_id)
+    if week_start:
+        q = q.filter(Shift.date >= week_start)
+    if week_end:
+        q = q.filter(Shift.date <= week_end)
+    if open_only:
+        q = q.filter(Shift.is_open_for_pickup == True)
+    shifts = q.order_by(Shift.date, Shift.start_time).all()
+    return [_enrich_shift(s) for s in shifts]
+
+
+@router.get("/open", response_model=List[dict])
+def list_open_shifts(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """All shifts open for pickup (sick/rescheduled) — for workers to claim."""
+    shifts = (
+        db.query(Shift)
+        .filter(
+            Shift.organization_id == current_user.organization_id,
+            Shift.is_open_for_pickup == True,
+            Shift.status == "open",
+        )
+        .order_by(Shift.date, Shift.start_time)
+        .all()
+    )
+    return [_enrich_shift(s) for s in shifts]
+
+
+@router.post("/", status_code=status.HTTP_201_CREATED)
+def create_shift(
+    payload: ShiftCreate,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    duplicate = db.query(Shift).filter(
+        Shift.organization_id == current_user.organization_id,
+        Shift.date == payload.date,
+        Shift.start_time == payload.start_time,
+        Shift.end_time == payload.end_time,
+        Shift.worker_type_id == payload.worker_type_id,
+    ).first()
+    if duplicate:
+        raise HTTPException(status_code=409, detail="A shift with the same date, time, and worker type already exists")
+
+    shift = Shift(organization_id=current_user.organization_id, **payload.model_dump())
+    db.add(shift)
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="create", entity_type="shift", entity_id=shift.id,
+        description=f"{current_user.full_name} created shift '{payload.title}' on {payload.date}",
+        details={"title": payload.title, "date": str(payload.date)},
+    )
+    db.commit()
+    db.refresh(shift)
+    return _enrich_shift(shift)
+
+
+@router.put("/{shift_id}")
+def update_shift(
+    shift_id: str,
+    payload: ShiftUpdate,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    changes = payload.model_dump(exclude_none=True)
+    for field, value in changes.items():
+        setattr(shift, field, value)
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="update", entity_type="shift", entity_id=shift_id,
+        description=f"{current_user.full_name} updated shift '{shift.title}'",
+        details={"fields": list(changes.keys())},
+    )
+    db.commit()
+    db.refresh(shift)
+    return _enrich_shift(shift)
+
+
+@router.delete("/week", status_code=status.HTTP_200_OK)
+def delete_week_shifts(
+    week_start: date = Query(...),
+    week_end: date = Query(...),
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    """Delete all shifts for the given date range (inclusive)."""
+    shifts_to_delete = db.query(Shift).filter(
+        Shift.organization_id == current_user.organization_id,
+        Shift.date >= week_start,
+        Shift.date <= week_end,
+    ).all()
+    count = len(shifts_to_delete)
+    for s in shifts_to_delete:
+        db.delete(s)
+    if count:
+        log_action(
+            db, org_id=current_user.organization_id, user=current_user,
+            action="delete", entity_type="shift", entity_id="bulk",
+            description=f"{current_user.full_name} deleted {count} shifts for week of {week_start}",
+        )
+    db.commit()
+    return {"deleted": count}
+
+
+@router.delete("/{shift_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_shift(
+    shift_id: str,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="delete", entity_type="shift", entity_id=shift_id,
+        description=f"{current_user.full_name} deleted shift '{shift.title}' on {shift.date}",
+    )
+    db.delete(shift)
+    db.commit()
+
+
+@router.post("/{shift_id}/open-for-pickup")
+def open_shift_for_pickup(
+    shift_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Worker or manager marks a shift as available for pickup."""
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+
+    # Verify worker owns this shift or caller is a manager
+    if current_user.role == "worker" and shift.assigned_to != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your shift")
+
+    shift.original_worker_id = shift.assigned_to
+    shift.assigned_to = None
+    shift.status = "open"
+    shift.is_open_for_pickup = True
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="release", entity_type="shift", entity_id=shift_id,
+        description=f"{current_user.full_name} opened shift '{shift.title}' for pickup",
+    )
+    db.commit()
+    db.refresh(shift)
+
+    # Push notification to all org workers about the open shift
+    send_push_to_org(
+        db,
+        org_id=current_user.organization_id,
+        title="Shift Available for Pickup",
+        body=f"{shift.title} on {shift.date} is now available",
+        data={"type": "shift_open", "shift_id": shift_id},
+        exclude_user_id=current_user.id,
+    )
+
+    return _enrich_shift(shift)
+
+
+@router.post("/{shift_id}/sick-call")
+def sick_call(
+    shift_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Manager marks an assigned shift as a last-minute sick call.
+    Unassigns the worker, flags as urgent + open for pickup, and notifies all org workers."""
+    if current_user.role not in ("owner", "admin", "manager"):
+        raise HTTPException(status_code=403, detail="Managers only")
+
+    from datetime import datetime as _dt
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+
+    sick_worker_name = shift.assigned_worker.full_name if shift.assigned_worker else "Worker"
+    shift.original_worker_id = shift.assigned_to
+    shift.assigned_to = None
+    shift.status = "open"
+    shift.is_open_for_pickup = True
+    shift.is_urgent = True
+    shift.call_out_reason = "sick"
+    shift.called_out_at = _dt.utcnow()
+
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="sick_call", entity_type="shift", entity_id=shift_id,
+        description=f"{sick_worker_name} called in sick for '{shift.title}' on {shift.date}",
+    )
+    db.commit()
+    db.refresh(shift)
+
+    send_push_to_org(
+        db,
+        org_id=current_user.organization_id,
+        title="🚨 Urgent: Shift Needs Coverage",
+        body=f"{shift.title} on {shift.date} ({shift.start_time.strftime('%H:%M')}–{shift.end_time.strftime('%H:%M')}) — sick call, can you cover?",
+        data={"type": "sick_call", "shift_id": shift_id},
+    )
+
+    return _enrich_shift(shift)
+
+
+@router.post("/{shift_id}/claim")
+def claim_shift(
+    shift_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Worker claims an open shift."""
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+        Shift.is_open_for_pickup == True,
+        Shift.status == "open",
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not available")
+
+    # Check worker type match — legacy column OR join table
+    from app.models.user_worker_type import UserWorkerType
+    user_wt_ids = (
+        db.query(UserWorkerType.worker_type_id)
+        .filter(UserWorkerType.user_id == current_user.id)
+        .all()
+    )
+    user_wt_id_set = {r[0] for r in user_wt_ids}
+    if current_user.worker_type_id:
+        user_wt_id_set.add(current_user.worker_type_id)
+    if shift.worker_type_id not in user_wt_id_set:
+        raise HTTPException(status_code=400, detail="Worker type mismatch")
+
+    shift.assigned_to = current_user.id
+    shift.status = "assigned"
+    shift.is_open_for_pickup = False
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="claim", entity_type="shift", entity_id=shift_id,
+        description=f"{current_user.full_name} claimed shift '{shift.title}' on {shift.date}",
+    )
+    db.commit()
+    db.refresh(shift)
+    return _enrich_shift(shift)
+
+
+@router.put("/{shift_id}/handover")
+def submit_handover_notes(
+    shift_id: str,
+    notes: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.assigned_to == current_user.id,
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found or not assigned to you")
+    shift.handover_notes = notes
+    db.commit()
+    return {"detail": "Handover notes saved"}
+
+
+@router.post("/{shift_id}/call-out")
+def call_out_sick(
+    shift_id: str,
+    reason: str = Query("Sick", description="Reason for calling out"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Worker calls out of an assigned shift (sick, emergency, etc.).
+
+    - Opens the shift for pickup by other eligible workers
+    - Notifies managers immediately
+    - Sends push to eligible coworkers about the available shift
+    """
+    from app.services.notification_service import create_notification
+
+    shift = db.query(Shift).filter(
+        Shift.id == shift_id,
+        Shift.organization_id == current_user.organization_id,
+        Shift.status == "assigned",
+    ).first()
+    if not shift:
+        raise HTTPException(status_code=404, detail="Shift not found")
+
+    # Workers can only call out of their own shifts
+    if current_user.role == "worker" and shift.assigned_to != current_user.id:
+        raise HTTPException(status_code=403, detail="Not your shift")
+
+    # Record call-out details
+    shift.original_worker_id = shift.assigned_to
+    shift.call_out_reason = reason
+    shift.called_out_at = datetime.utcnow()
+
+    # Open for pickup
+    shift.assigned_to = None
+    shift.status = "open"
+    shift.is_open_for_pickup = True
+
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="call_out", entity_type="shift", entity_id=shift_id,
+        description=f"{current_user.full_name} called out of '{shift.title}' on {shift.date} — {reason}",
+    )
+    db.commit()
+    db.refresh(shift)
+
+    # Notify all managers in org
+    managers = db.query(User).filter(
+        User.organization_id == current_user.organization_id,
+        User.role.in_(["manager", "owner"]),
+        User.is_active == True,
+    ).all()
+    for mgr in managers:
+        create_notification(
+            db, mgr.id,
+            title="Sick Call-Out",
+            message=f"{current_user.full_name} called out of '{shift.title}' on {shift.date}. Reason: {reason}. The shift is now open for pickup.",
+            notif_type="shift_cancelled",
+            meta={"shift_id": shift_id, "call_out": True},
+        )
+        send_push_to_user(
+            db, mgr.id,
+            title="⚠️ Sick Call-Out",
+            body=f"{current_user.full_name} can't work '{shift.title}' on {shift.date}",
+            data={"type": "call_out", "shift_id": shift_id},
+        )
+
+    # Push all org workers about the open shift
+    send_push_to_org(
+        db,
+        org_id=current_user.organization_id,
+        title="Shift Needs Coverage",
+        body=f"'{shift.title}' on {shift.date} needs coverage — someone called out",
+        data={"type": "shift_open", "shift_id": shift_id},
+        exclude_user_id=current_user.id,
+    )
+
+    db.commit()
+    return _enrich_shift(shift)
+
+
+@router.get("/call-outs")
+def list_call_outs(
+    days: int = Query(7, ge=1, le=90),
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    """List recent call-outs for the manager's organization."""
+    cutoff = datetime.utcnow() - timedelta(days=days)
+    shifts = (
+        db.query(Shift)
+        .filter(
+            Shift.organization_id == current_user.organization_id,
+            Shift.called_out_at != None,
+            Shift.called_out_at >= cutoff,
+        )
+        .order_by(Shift.called_out_at.desc())
+        .all()
+    )
+    results = []
+    # Look up original worker names in bulk
+    orig_ids = {s.original_worker_id for s in shifts if s.original_worker_id}
+    orig_users = {u.id: u for u in db.query(User).filter(User.id.in_(orig_ids)).all()} if orig_ids else {}
+
+    for s in shifts:
+        d = _enrich_shift(s)
+        orig = orig_users.get(s.original_worker_id)
+        d["original_worker_name"] = orig.full_name if orig else None
+        results.append(d)
+    return results
+
+
+@router.post("/propagate-week")
+def propagate_week(
+    week_start: date = Query(..., description="Monday of the target week"),
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    """Auto-propagate shifts from the most recent week into a future empty week.
+
+    Returns without creating anything if the target week already has shifts.
+    Copies shift structure (title, times, worker type, location) but leaves
+    them unassigned so the manager can review and the algorithm can reassign.
+    """
+    org_id = current_user.organization_id
+    week_end = week_start + timedelta(days=6)
+
+    # Don't propagate if shifts already exist for this week
+    existing = (
+        db.query(func.count(Shift.id))
+        .filter(
+            Shift.organization_id == org_id,
+            Shift.date >= week_start,
+            Shift.date <= week_end,
+        )
+        .scalar()
+    )
+    if existing:
+        return {
+            "propagated": False,
+            "shifts_created": 0,
+            "reason": "Shifts already exist for this week",
+        }
+
+    # Walk backwards up to 8 weeks to find the most recent week with shifts
+    source_shifts = []
+    source_week_start = None
+    for offset in range(1, 9):
+        candidate_start = week_start - timedelta(weeks=offset)
+        candidate_end = candidate_start + timedelta(days=6)
+        source_shifts = (
+            db.query(Shift)
+            .filter(
+                Shift.organization_id == org_id,
+                Shift.date >= candidate_start,
+                Shift.date <= candidate_end,
+                Shift.status != "cancelled",
+            )
+            .all()
+        )
+        if source_shifts:
+            source_week_start = candidate_start
+            break
+
+    if not source_shifts:
+        return {
+            "propagated": False,
+            "shifts_created": 0,
+            "reason": "No recent shifts found to propagate",
+        }
+
+    # Copy each shift with dates offset to the target week
+    created = 0
+    for s in source_shifts:
+        day_offset = (s.date - source_week_start).days
+        new_date = week_start + timedelta(days=day_offset)
+        new_shift = Shift(
+            organization_id=org_id,
+            worker_type_id=s.worker_type_id,
+            template_id=s.template_id,
+            title=s.title,
+            date=new_date,
+            start_time=s.start_time,
+            end_time=s.end_time,
+            location=s.location,
+            notes=s.notes,
+            status="open",
+        )
+        db.add(new_shift)
+        created += 1
+
+    log_action(
+        db, org_id=org_id, user=current_user,
+        action="propagate", entity_type="shift", entity_id=None,
+        description=f"{current_user.full_name} auto-propagated {created} shifts from week of {source_week_start} to {week_start}",
+        details={"source_week": str(source_week_start), "target_week": str(week_start), "count": created},
+    )
+    db.commit()
+
+    return {
+        "propagated": True,
+        "shifts_created": created,
+        "source_week": str(source_week_start),
+    }
+
+
