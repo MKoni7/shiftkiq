@@ -1,6 +1,8 @@
 from datetime import date, datetime, time
 from typing import Optional
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -29,7 +31,7 @@ class ShiftUpdate(BaseModel):
     location: Optional[str] = None
     notes: Optional[str] = None
     assigned_to: Optional[str] = None
-    status: Optional[str] = None
+    status: Optional[Literal["open", "assigned", "completed", "cancelled"]] = None
     is_open_for_pickup: Optional[bool] = None
     handover_notes: Optional[str] = None
 

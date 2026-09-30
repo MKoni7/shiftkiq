@@ -27,9 +27,10 @@ class ScheduleResponse(BaseModel):
 
 class AlgorithmRequest(BaseModel):
     week_start: date
-    algorithm: str  # basic | balanced_hours | seniority | min_cost
+    algorithm: str = "balanced_hours"  # balanced_hours | min_cost | seniority | fairness | basic
     schedule_id: Optional[str] = None  # run against existing draft
     params: Dict[str, Any] = {}
+    replace_published: bool = False  # must be true to rebuild an already-published week
 
 
 class AlgorithmStats(BaseModel):

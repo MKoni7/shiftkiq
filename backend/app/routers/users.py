@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password
-from app.dependencies import get_current_user, require_manager
+from app.dependencies import get_current_user, require_manager, require_permission
 from app.models.password_reset import PasswordResetToken
 from app.models.user import User
 from app.models.user import DEFAULT_NOTIFICATION_PREFERENCES
 from app.models.worker_type import WorkerType
 from app.models.user_worker_type import UserWorkerType
-from app.schemas.user import UserCreate, UserResponse, UserSummary, UserUpdate, PasswordChange
+from app.schemas.user import UserCreate, UserResponse, UserSelfUpdate, UserSummary, UserUpdate, PasswordChange
+from app.services.org_guard import ensure_in_org
 from app.services.email_service import send_welcome_email
 from app.services.audit_service import log_action
 
@@ -82,6 +83,22 @@ def _enrich_user(user: User) -> dict:
     return data
 
 
+# Roles an org member may hand out. "admin" is the platform super-admin and can
+# never be created or assigned through these endpoints.
+_ASSIGNABLE_ROLES = {
+    "owner": {"worker", "manager", "owner"},
+    "manager": {"worker", "manager"},
+}
+
+
+def _check_role_change(current_user: User, new_role: str, target: User = None) -> None:
+    allowed = _ASSIGNABLE_ROLES.get(current_user.role, {"worker"})
+    if new_role not in allowed:
+        raise HTTPException(status_code=403, detail=f"You can't give someone the '{new_role}' role")
+    if target is not None and target.role in ("owner", "admin") and current_user.role != "owner":
+        raise HTTPException(status_code=403, detail="Only an owner can change an owner's account")
+
+
 @router.get("/me")
 def get_me(current_user: User = Depends(get_current_user)):
     return _enrich_user(current_user)
@@ -89,7 +106,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.put("/me")
 def update_me(
-    payload: UserUpdate,
+    payload: UserSelfUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -192,10 +209,15 @@ def list_users(
 @router.post("/", status_code=status.HTTP_201_CREATED)
 def create_user(
     payload: UserCreate,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_permission("can_manage_employees")),
     db: Session = Depends(get_db),
 ):
     """Manager creates a worker account directly."""
+    _check_role_change(current_user, payload.role or "worker")
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[payload.worker_type_id] + list(payload.worker_type_ids or []),
+    )
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -261,7 +283,7 @@ def create_user(
 def update_user(
     user_id: str,
     payload: UserUpdate,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_permission("can_manage_employees")),
     db: Session = Depends(get_db),
 ):
     user = db.query(User).filter(
@@ -272,9 +294,19 @@ def update_user(
 
     changes = payload.model_dump(exclude_unset=True)
 
-    # Only owners can change roles
-    if "role" in changes and current_user.role not in ("owner", "admin"):
-        changes.pop("role")
+    if user.role in ("owner", "admin") and current_user.role != "owner":
+        raise HTTPException(status_code=403, detail="Only an owner can change an owner's account")
+    # Only owners can change roles, and never to platform admin
+    if "role" in changes:
+        if current_user.role != "owner":
+            changes.pop("role")
+        else:
+            _check_role_change(current_user, changes["role"], user)
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[changes.get("worker_type_id")] + list(changes.get("worker_type_ids") or []),
+        custom_role_ids=[changes.get("custom_role_id")],
+    )
 
     # custom_role_id="" means "clear" — treat as None
     if "custom_role_id" in changes and changes["custom_role_id"] == "":
@@ -309,7 +341,7 @@ def update_user(
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 def deactivate_user(
     user_id: str,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_permission("can_manage_employees")),
     db: Session = Depends(get_db),
 ):
     user = db.query(User).filter(
@@ -317,6 +349,10 @@ def deactivate_user(
     ).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+    if user.id == current_user.id:
+        raise HTTPException(status_code=400, detail="You can't deactivate your own account here")
+    if user.role in ("owner", "admin") and current_user.role != "owner":
+        raise HTTPException(status_code=403, detail="Only an owner can deactivate an owner")
     log_action(
         db, org_id=current_user.organization_id, user=current_user,
         action="deactivate", entity_type="employee", entity_id=user_id,

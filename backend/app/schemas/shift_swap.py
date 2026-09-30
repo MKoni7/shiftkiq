@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Optional
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 
@@ -11,7 +13,7 @@ class SwapRequestCreate(BaseModel):
 
 
 class SwapRequestReview(BaseModel):
-    status: str  # "approved" | "denied"
+    status: Literal["approved", "denied"]
     manager_notes: Optional[str] = None
 
 

@@ -24,6 +24,13 @@ class UserCreate(UserBase):
     password: Optional[str] = None
 
 
+class UserSelfUpdate(BaseModel):
+    """Fields a user may change on their own profile. Never role, pay or permissions."""
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone: Optional[str] = None
+
+
 class UserUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None

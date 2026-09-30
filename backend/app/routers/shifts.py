@@ -23,6 +23,7 @@ from app.schemas.shift import (
     TemplateSlotIn,
 )
 from app.services.audit_service import log_action
+from app.services.org_guard import ensure_in_org
 
 router = APIRouter()
 
@@ -122,6 +123,11 @@ def create_template(
     current_user: User = Depends(require_manager),
     db: Session = Depends(get_db),
 ):
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[payload.worker_type_id] + [sl.worker_type_id for sl in (payload.slots or [])],
+        custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
+    )
     data = payload.model_dump(exclude={"slots", "role_requirements"})
     # Fall back to the first slot's worker_type_id when top-level is missing
     if not data.get("worker_type_id") and payload.slots:
@@ -164,6 +170,11 @@ def update_template(
     ).first()
     if not tmpl:
         raise HTTPException(status_code=404, detail="Template not found")
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[payload.worker_type_id] + [sl.worker_type_id for sl in (payload.slots or [])],
+        custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
+    )
     update_data = payload.model_dump(exclude_unset=True, exclude={"slots", "role_requirements"})
     for field, value in update_data.items():
         setattr(tmpl, field, value)
@@ -261,6 +272,12 @@ def create_shift(
     current_user: User = Depends(require_manager),
     db: Session = Depends(get_db),
 ):
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[payload.worker_type_id],
+        schedule_id=payload.schedule_id,
+        template_id=payload.template_id,
+    )
     duplicate = db.query(Shift).filter(
         Shift.organization_id == current_user.organization_id,
         Shift.date == payload.date,
@@ -298,6 +315,11 @@ def update_shift(
     if not shift:
         raise HTTPException(status_code=404, detail="Shift not found")
     changes = payload.model_dump(exclude_none=True)
+    ensure_in_org(
+        db, current_user.organization_id,
+        worker_type_ids=[changes.get("worker_type_id")],
+        user_ids=[changes.get("assigned_to")],
+    )
     for field, value in changes.items():
         setattr(shift, field, value)
     log_action(

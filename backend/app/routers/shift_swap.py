@@ -344,7 +344,8 @@ def get_shift_bids(
 ):
     bids = (
         db.query(ShiftBid)
-        .filter(ShiftBid.shift_id == shift_id)
+        .join(Shift, Shift.id == ShiftBid.shift_id)
+        .filter(ShiftBid.shift_id == shift_id, Shift.organization_id == current_user.organization_id)
         .order_by(ShiftBid.priority, ShiftBid.created_at)
         .all()
     )

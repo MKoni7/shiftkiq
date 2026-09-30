@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -82,7 +82,10 @@ def get_availability_template(
 ):
     templates = (
         db.query(AvailabilityTemplate)
-        .filter(AvailabilityTemplate.worker_id == current_user.id)
+        .filter(
+            AvailabilityTemplate.worker_id == current_user.id,
+            AvailabilityTemplate.is_available == 1,
+        )
         .order_by(AvailabilityTemplate.day_of_week)
         .all()
     )
@@ -117,6 +120,15 @@ def save_availability_template(
             is_available=1 if slot.is_available else 0,
         )
         db.add(t)
+    # Days left out are explicitly "unavailable" (so an all-unavailable week
+    # is never mistaken for "hasn't filled it in")
+    covered = {slot.day_of_week for slot in payload.slots}
+    for day in range(7):
+        if day not in covered:
+            db.add(AvailabilityTemplate(
+                worker_id=current_user.id, day_of_week=day,
+                start_time=time(0, 0), end_time=time(0, 0), is_available=0,
+            ))
     log_action(
         db, org_id=current_user.organization_id, user=current_user,
         action="update", entity_type="availability_template", entity_id=current_user.id,

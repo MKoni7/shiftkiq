@@ -6,7 +6,13 @@ from app.models.shift import Shift
 from app.models.shift_template import ShiftTemplate
 from app.models.template_slot import TemplateSlot
 from app.models.template_role_requirement import TemplateRoleRequirement
-from app.models.availability import Availability, AvailabilityTemplate
+from app.models.availability import (
+    Availability,
+    AvailabilityTemplate,
+    AvailabilityPeriod,
+    AvailabilityPeriodSlot,
+    AvailabilityException,
+)
 from app.models.time_off import TimeOffRequest
 from app.models.shift_swap import ShiftSwapRequest
 from app.models.notification import Notification
@@ -35,6 +41,9 @@ __all__ = [
     "TemplateRoleRequirement",
     "Availability",
     "AvailabilityTemplate",
+    "AvailabilityPeriod",
+    "AvailabilityPeriodSlot",
+    "AvailabilityException",
     "TimeOffRequest",
     "ShiftSwapRequest",
     "Notification",

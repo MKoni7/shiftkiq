@@ -32,9 +32,27 @@ class Settings(BaseSettings):
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
-    def model_post_init(self, __context):
-        # Parse CORS_ORIGINS if it's a JSON string from env
-        pass
+    # AI plain-language schedule edits (optional)
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
 
+    # Shared secret for the cron endpoint that sends availability reminders
+    CRON_SECRET: str = ""
+
+    def model_post_init(self, __context):
+        # Never sign login tokens with the public default key. If the server's
+        # .env is missing SECRET_KEY, use a random one (users get logged out on
+        # restart, which is far safer than forgeable tokens).
+        if not self.SECRET_KEY or self.SECRET_KEY in _INSECURE_KEYS:
+            import logging
+            import secrets as _secrets
+            logging.getLogger("uvicorn.error").warning(
+                "SECRET_KEY is not set — using a random key for this process. "
+                "Set SECRET_KEY in backend/.env for production."
+            )
+            self.SECRET_KEY = _secrets.token_urlsafe(48)
+
+
+_INSECURE_KEYS = {"dev-secret-key-change-in-production", "change-this-to-a-strong-random-secret-key"}
 
 settings = Settings()
