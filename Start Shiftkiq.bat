@@ -31,10 +31,14 @@ set "ROOT=%HERE%shiftkiq\"
 :haveroot
 cd /d "%ROOT%backend"
 
+REM Anaconda's Python needs its DLL folders on PATH for SSL (what "conda activate" does)
+set "CONDA=%USERPROFILE%\anaconda3"
+if exist "%CONDA%\python.exe" set "PATH=%CONDA%;%CONDA%\Library\mingw-w64\bin;%CONDA%\Library\usr\bin;%CONDA%\Library\bin;%CONDA%\Scripts;%PATH%"
+
 REM Find Python: Anaconda first, then the py launcher, then python on PATH
 set "PYEXE="
 set "PYARG="
-if exist "%USERPROFILE%\anaconda3\python.exe" set "PYEXE=%USERPROFILE%\anaconda3\python.exe"
+if exist "%CONDA%\python.exe" set "PYEXE=%CONDA%\python.exe"
 if defined PYEXE goto :havepy
 where py >nul 2>nul
 if not errorlevel 1 (
