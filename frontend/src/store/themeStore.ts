@@ -11,7 +11,8 @@ function readPreference(): ThemePreference {
     const v = localStorage.getItem(STORAGE_KEY)
     if (v === 'light' || v === 'dark' || v === 'system') return v
   } catch { /* storage blocked */ }
-  return 'system'
+  // Light until every page is on semantic tokens; dark/system are opt-in from Profile > Settings.
+  return 'light'
 }
 
 /** Sets data-theme on <html>; "system" resolves to light/dark from prefers-color-scheme. */

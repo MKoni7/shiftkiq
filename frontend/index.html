@@ -10,8 +10,8 @@
     <script>
       // Set the theme before first paint so dark mode doesn't flash light. Mirrors src/store/themeStore.ts.
       (function () {
-        var pref = 'system'
-        try { pref = localStorage.getItem('shiftkiq-theme') || 'system' } catch (e) {}
+        var pref = 'light'
+        try { pref = localStorage.getItem('shiftkiq-theme') || 'light' } catch (e) {}
         var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
       })()

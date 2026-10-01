@@ -27,7 +27,8 @@ Work in the phases below. Each phase should leave the app working and is a good 
    - the focus ring
    - reduced motion
 6. **Dark mode.**
-   - Set `data-theme` on `<html>` from a user setting stored in the profile or `localStorage`. The default is "system".
+   - Set `data-theme` on `<html>` from a user setting stored in the profile or `localStorage`. The default is "light"
+     (decided 2026-10-01: light regardless of the OS setting until every page is on tokens; the iOS app is locked to light).
    - Follow `prefers-color-scheme` when the setting is "system".
    - Add a toggle on the Profile page.
 7. **Legacy component classes.** Keep the old `@layer components` classes (`.btn-primary`, `.card`,
@@ -163,4 +164,4 @@ Restyle the remaining pages with the components and tokens, one page per commit,
 ## Open questions for the product owner
 - Hours budget: per week or per location, and who sets it?
 - Should auto-approve of swaps be on by default for new organizations?
-- Dark mode default: follow the system, or start in light?
+- ~~Dark mode default~~: decided 2026-10-01, light by default on web (dark/system opt-in from Profile) and light-only on iOS.
