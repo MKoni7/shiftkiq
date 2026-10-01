@@ -4,9 +4,11 @@ Create a demo restaurant for local testing.
     cd backend && python -m scripts.seed_demo
 
 Logins (password for all: demo1234):
-    owner.demo@example.com   – owner
+    admin.demo@example.com – platform admin (System org)
+    owner.demo@example.com – owner of Demo Diner
     sarah.demo@example.com – worker (Grill, Sandwich)
     ben.demo@example.com   – worker (Grill)
+    maya/omar/jess/leo.demo@example.com – more workers
 """
 
 from datetime import date, time, timedelta
@@ -14,6 +16,7 @@ from datetime import date, time, timedelta
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import get_password_hash
 import app.models  # noqa: F401
+from app.routers.admin import SYSTEM_ORG_ID
 from app.models import (
     AvailabilityPeriod, AvailabilityPeriodSlot, Organization, ShiftTemplate, TemplateSlot,
     User, UserWorkerType, WorkerType,
@@ -22,9 +25,23 @@ from app.models import (
 PASSWORD = "demo1234"
 
 
+def ensure_admin(db):
+    """Platform admin, created the same way as POST /admin/admins. Safe to re-run."""
+    if db.query(User).filter(User.email == "admin.demo@example.com").first():
+        return
+    if not db.query(Organization).filter(Organization.id == SYSTEM_ORG_ID).first():
+        db.add(Organization(id=SYSTEM_ORG_ID, name="System", slug="system"))
+        db.flush()
+    db.add(User(email="admin.demo@example.com", password_hash=get_password_hash(PASSWORD),
+                first_name="Adam", last_name="Admin", role="admin", organization_id=SYSTEM_ORG_ID))
+    db.commit()
+    print("Demo admin created: admin.demo@example.com")
+
+
 def main():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
+    ensure_admin(db)
     if db.query(Organization).filter(Organization.slug == "demo-diner").first():
         print("Demo data already exists.")
         return
