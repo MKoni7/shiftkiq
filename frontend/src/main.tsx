@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Toaster } from 'react-hot-toast'
 import App from './App'
 import './index.css'
+import './store/themeStore'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,7 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           position="top-right"
           toastOptions={{
             duration: 4000,
-            style: { fontFamily: 'Inter, sans-serif', fontSize: '14px' },
+            style: { fontFamily: 'inherit', fontSize: '14px' },
           }}
         />
       </QueryClientProvider>

@@ -7,6 +7,8 @@ import { useAuthStore } from '../../store/authStore'
 import { getApiError } from '../../lib/utils'
 import type { NotificationPreferences } from '../../types'
 import toast from 'react-hot-toast'
+import { SegmentedControl } from '../../ui'
+import { useThemeStore, type ThemePreference } from '../../store/themeStore'
 
 interface ProfileForm {
   first_name: string
@@ -149,7 +151,34 @@ export default function ProfilePage() {
       )}
 
       {/* Settings tab */}
-      {tab === 'settings' && <NotificationSettings />}
+      {tab === 'settings' && (
+        <div className="space-y-4">
+          <AppearanceSettings />
+          <NotificationSettings />
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+// ── Appearance Settings Component ────────────────────────────────────────────
+
+const THEME_OPTIONS: Array<{ value: ThemePreference; label: string }> = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
+
+function AppearanceSettings() {
+  const { preference, setPreference } = useThemeStore()
+  return (
+    <div className="card p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="flex-1">
+        <p className="text-card-title text-ink">Appearance</p>
+        <p className="text-small text-ink-muted">System follows your device's light or dark setting.</p>
+      </div>
+      <SegmentedControl label="Theme" options={THEME_OPTIONS} value={preference} onChange={setPreference} />
     </div>
   )
 }

@@ -239,7 +239,7 @@ export default function PeopleRoster({ days, shifts }: Props) {
                 const cell = byCell.get(key) ?? []
                 const free = canWork(u.id, d)
                 return (
-                  <div key={key} className={`border-b border-l border-slate-100 p-1.5 space-y-1 ${isSameDay(d, today) ? 'bg-brand-50/40' : stripe}`}>
+                  <div key={key} className={`border-b border-l border-slate-100 p-1.5 space-y-1 ${isSameDay(d, today) ? 'bg-primary-soft' : stripe}`}>
                     {cell.map((s) => (
                       <button key={s.id} onClick={() => setMenu({ shift: s })}
                         className="w-full text-left rounded-md px-2 py-1 hover:brightness-95 transition" style={chipStyle(s.worker_type_color)}>

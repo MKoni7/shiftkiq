@@ -1,57 +1,77 @@
+/* Design-system tokens and Geist fonts. Must come before the @tailwind lines. */
+@import './ui/styles/tokens.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Base rules mirror design-system/src/styles/index.css. */
 @layer base {
-  * {
-    @apply border-slate-200;
-  }
+  html { color-scheme: light; }
+  html[data-theme='dark'] { color-scheme: dark; }
   body {
-    @apply bg-slate-50 text-slate-900 font-sans antialiased;
+    @apply bg-canvas text-ink font-sans text-body antialiased;
+    font-feature-settings: 'tnum' 1;
   }
+  *, ::before, ::after { border-color: var(--border); }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 }
 
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  /* Role tint behind shift blocks: set --role on the element. */
+  .bg-role-tint { background: color-mix(in srgb, var(--role, var(--role-indigo)) 10%, var(--surface)); }
+  [data-theme='dark'] .bg-role-tint { background: color-mix(in srgb, var(--role, var(--role-indigo)) 18%, var(--surface)); }
+  .sr-only-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Legacy component classes, re-pointed at semantic tokens so old pages work in dark mode.
+   Delete in Phase 4 once every page uses the design-system components. */
 @layer components {
+  /* The current sidebar stays dark in both themes until Phase 2 replaces it. */
   .sidebar-link {
     @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-slate-300 hover:bg-slate-700 hover:text-white transition-colors text-sm font-medium;
   }
   .sidebar-link.active {
-    @apply bg-brand-600 text-white;
+    @apply bg-primary text-on-primary;
   }
   .card {
-    @apply bg-white rounded-xl border border-slate-200 shadow-sm;
+    @apply bg-surface rounded-xl border border-border shadow-sm;
   }
   .btn-primary {
-    @apply inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-lg hover:bg-brand-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-primary text-on-primary text-sm font-medium rounded-lg hover:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-secondary {
-    @apply inline-flex items-center gap-2 px-4 py-2 bg-white text-slate-700 text-sm font-medium rounded-lg border border-slate-300 hover:bg-slate-50 transition-colors disabled:opacity-50;
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-surface text-ink text-sm font-medium rounded-lg border border-border-strong hover:bg-surface-subtle transition-colors disabled:opacity-50;
   }
   .btn-danger {
-    @apply inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors;
+    @apply inline-flex items-center gap-2 px-4 py-2 bg-danger-solid text-on-danger text-sm font-medium rounded-lg hover:bg-danger transition-colors;
   }
   .input {
-    @apply w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder-slate-400;
+    @apply w-full px-3 py-2 bg-surface text-ink border border-border-strong rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-focus-ring focus:border-transparent placeholder:text-ink-subtle;
   }
   .label {
-    @apply block text-sm font-medium text-slate-700 mb-1;
+    @apply block text-sm font-medium text-ink mb-1;
   }
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
   }
   .page-title {
-    @apply text-2xl font-bold text-slate-900;
+    @apply text-page-title text-ink;
   }
   .section-title {
-    @apply text-lg font-semibold text-slate-800;
+    @apply text-section-title text-ink;
   }
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { @apply bg-transparent; }
-::-webkit-scrollbar-thumb { @apply bg-slate-300 rounded-full; }
-::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
+::-webkit-scrollbar-thumb { @apply bg-border-strong rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-ink-subtle; }
 
 /* Tutorial animations */
 @keyframes tutorial-in {

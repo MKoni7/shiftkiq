@@ -554,7 +554,7 @@ export default function ScheduleBuilder() {
 
       {/* AI Scheduler Panel */}
       {showAiPanel && (
-        <div className="card p-4 border-brand-200 bg-brand-50/30 space-y-4">
+        <div className="card p-4 border-brand-200 bg-primary-soft space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Cpu size={16} className="text-brand-600" />

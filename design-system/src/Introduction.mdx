@@ -1,0 +1,28 @@
+import { Meta } from '@storybook/blocks'
+
+<Meta title="Introduction" />
+
+# Shiftkiq design system
+
+Shiftkiq does the manager's job: it builds the week, fills gaps, checks Ontario labour rules and handles swaps.
+People step in only to review, approve or ask for a change. Every screen shows **what the system did, why, and the one thing that needs a human.**
+
+## Principles
+
+1. **One obvious next step.** One `primary` button per screen.
+2. **Preview before apply.** Proposed shifts are dashed. Nothing changes until Apply or Publish, then a Toast offers Undo.
+3. **Explain every gap.** Every open shift carries its reason in the engine's words.
+4. **Rules are always visible.** The ComplianceBadge sits in the schedule's top bar; "Must fix" blocks Publish.
+5. **Status is a word, an icon and a colour** — never colour alone.
+6. **Workers in two taps.** Big (48px) primary actions on phones.
+
+## How it's built
+
+- **Tokens** live in `src/styles/tokens.css` as CSS variables, with a light and a dark theme (`data-theme="dark"` on any ancestor).
+- **Tailwind preset** (`tailwind.preset.js`) maps them to semantic utilities: `bg-surface`, `text-ink-muted`, `bg-primary`, `border-border-strong`, `text-page-title`…
+  Don't use raw `slate-*` / `indigo-*` utilities in product code.
+- **Components** in `src/components` are plain React 18 + Tailwind + `lucide-react`, with no data fetching.
+- **Screens** in `src/screens` compose only those components with demo data from `src/data/demo.ts`.
+
+Use the theme switch in the toolbar to check dark mode, and the Accessibility panel on every story.
+See `IMPLEMENTATION.md` at the package root for how to bring this into `frontend/`.
