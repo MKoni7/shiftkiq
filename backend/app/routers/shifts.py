@@ -106,6 +106,39 @@ def _enrich_template(t: ShiftTemplate) -> dict:
     }
 
 
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+WEEK_MINUTES = 7 * 24 * 60
+
+
+def _week_span(day_of_week: int, start, end) -> tuple[int, int]:
+    """Minutes from Monday 00:00. An end at or before the start runs past midnight."""
+    s = day_of_week * 1440 + start.hour * 60 + start.minute
+    e = day_of_week * 1440 + end.hour * 60 + end.minute
+    if e <= s:
+        e += 1440
+    return s, e
+
+
+def _ensure_no_template_overlap(db: Session, org_id: str, day_of_week: int, start, end, exclude_id: Optional[str] = None):
+    """Templates may touch (one starts when the previous ends) but never overlap, including across midnight."""
+    s, e = _week_span(day_of_week, start, end)
+    q = db.query(ShiftTemplate).filter(ShiftTemplate.organization_id == org_id)
+    if exclude_id:
+        q = q.filter(ShiftTemplate.id != exclude_id)
+    for other in q.all():
+        os_, oe = _week_span(other.day_of_week, other.start_time, other.end_time)
+        for shift in (-WEEK_MINUTES, 0, WEEK_MINUTES):  # Sunday night can run into Monday
+            if s < oe + shift and os_ + shift < e:
+                fix = (f"start at {other.end_time.strftime('%H:%M')} or later" if os_ + shift <= s
+                       else f"end by {other.start_time.strftime('%H:%M')}")
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(f"Overlaps '{other.name}' on {DAY_NAMES[other.day_of_week]} "
+                            f"({other.start_time.strftime('%H:%M')}–{other.end_time.strftime('%H:%M')}). "
+                            f"Shift templates can't overlap, so {fix}."),
+                )
+
+
 @router.get("/templates", response_model=List[dict])
 def list_templates(
     current_user: User = Depends(get_current_user),
@@ -128,6 +161,7 @@ def create_template(
         worker_type_ids=[payload.worker_type_id] + [sl.worker_type_id for sl in (payload.slots or [])],
         custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
     )
+    _ensure_no_template_overlap(db, current_user.organization_id, payload.day_of_week, payload.start_time, payload.end_time)
     data = payload.model_dump(exclude={"slots", "role_requirements"})
     # Fall back to the first slot's worker_type_id when top-level is missing
     if not data.get("worker_type_id") and payload.slots:
@@ -176,6 +210,13 @@ def update_template(
         custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
     )
     update_data = payload.model_dump(exclude_unset=True, exclude={"slots", "role_requirements"})
+    _ensure_no_template_overlap(
+        db, current_user.organization_id,
+        update_data.get("day_of_week", tmpl.day_of_week),
+        update_data.get("start_time", tmpl.start_time),
+        update_data.get("end_time", tmpl.end_time),
+        exclude_id=tmpl.id,
+    )
     for field, value in update_data.items():
         setattr(tmpl, field, value)
     if payload.slots is not None:

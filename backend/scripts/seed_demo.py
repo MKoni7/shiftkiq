@@ -24,6 +24,13 @@ from app.models import (
 
 PASSWORD = "demo1234"
 
+# Each template starts when the previous one ends (templates can't overlap).
+DEMO_HOURS = {
+    "Open": (time(9), time(12)),
+    "Lunch rush": (time(12), time(16)),
+    "Close": (time(16), time(22)),
+}
+
 
 def ensure_admin(db):
     """Platform admin, created the same way as POST /admin/admins. Safe to re-run."""
@@ -38,11 +45,26 @@ def ensure_admin(db):
     print("Demo admin created: admin.demo@example.com")
 
 
+def retime_demo_templates(db, org):
+    """Older demo databases had overlapping templates; move them to DEMO_HOURS. Safe to re-run."""
+    changed = 0
+    for t in db.query(ShiftTemplate).filter(ShiftTemplate.organization_id == org.id).all():
+        hours = DEMO_HOURS.get(t.name)
+        if hours and (t.start_time, t.end_time) != hours:
+            t.start_time, t.end_time = hours
+            changed += 1
+    if changed:
+        db.commit()
+        print(f"Re-timed {changed} demo shift templates so they no longer overlap.")
+
+
 def main():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     ensure_admin(db)
-    if db.query(Organization).filter(Organization.slug == "demo-diner").first():
+    existing = db.query(Organization).filter(Organization.slug == "demo-diner").first()
+    if existing:
+        retime_demo_templates(db, existing)
         print("Demo data already exists.")
         return
 
@@ -79,12 +101,12 @@ def main():
         person("Leo", "Martin", "worker", [cash], 17.95),
     ]
 
-    # Lunch rush needs more people; evenings fewer
+    # Lunch rush needs more people; evenings fewer. Templates run back to back, never overlapping.
     for dow in range(7):
         for name, start, end, slots in (
-            ("Open", time(9), time(13), [(grill, 1), (cash, 1)]),
-            ("Lunch rush", time(11), time(15), [(grill, 2), (sand, 2), (cash, 1)]),
-            ("Close", time(16), time(22), [(grill, 1), (cash, 1)]),
+            ("Open", *DEMO_HOURS["Open"], [(grill, 1), (cash, 1)]),
+            ("Lunch rush", *DEMO_HOURS["Lunch rush"], [(grill, 2), (sand, 2), (cash, 1)]),
+            ("Close", *DEMO_HOURS["Close"], [(grill, 1), (cash, 1)]),
         ):
             t = ShiftTemplate(organization_id=org.id, name=name, day_of_week=dow, start_time=start,
                               end_time=end, worker_type_id=slots[0][0].id)

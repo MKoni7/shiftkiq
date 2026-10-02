@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2, FileText, X, Pencil, Shield } from 'lucide-react'
+import { Plus, Trash2, FileText, X, Pencil, Shield, AlertTriangle } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { workerTypesApi } from '../../api/workerTypes'
 import { rolesApi } from '../../api/roles'
@@ -8,7 +8,8 @@ import { PageLoader } from '../../components/common/LoadingSpinner'
 import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
-import { DAY_NAMES } from '../../lib/utils'
+import { DAY_NAMES, getApiError } from '../../lib/utils'
+import { templateOverlap } from '../../lib/templateOverlap'
 import type { WorkerType, ShiftTemplate, CustomRole } from '../../types'
 
 const TIME_OPTIONS: string[] = (() => {
@@ -89,7 +90,7 @@ export default function ShiftTemplates() {
       toast.success('Template updated')
       setEditingTemplate(null)
     },
-    onError: () => toast.error('Failed to update template'),
+    onError: (e) => toast.error(getApiError(e, 'Failed to update template'), { duration: 8000 }),
   })
 
   // -- Slot helpers for create --
@@ -120,6 +121,11 @@ export default function ShiftTemplates() {
   const onSubmit = async (d: TmplForm) => {
     if (selectedDays.length === 0) { toast.error('Pick at least one day'); return }
     if (slots.length === 0) { toast.error('Add at least one worker type'); return }
+    // Check every selected day first so a clash doesn't leave the week half-created.
+    for (const day of selectedDays) {
+      const clash = templateOverlap(templates, day, d.start_time, d.end_time)
+      if (clash) { toast.error(clash, { duration: 8000 }); return }
+    }
     setSubmitting(true)
     try {
       for (const day of selectedDays) {
@@ -142,7 +148,10 @@ export default function ShiftTemplates() {
       setSlots([])
       setRoleReqs([])
       setFlexibleRoles(false)
-    } catch { toast.error('Some templates failed to create') }
+    } catch (e) {
+      qc.invalidateQueries({ queryKey: ['templates'] })
+      toast.error(getApiError(e, 'Some templates failed to create'), { duration: 8000 })
+    }
     setSubmitting(false)
   }
 
@@ -168,6 +177,8 @@ export default function ShiftTemplates() {
   const onEditSubmit = (d: EditForm) => {
     if (!editingTemplate) return
     if (editSlots.length === 0) { toast.error('Add at least one worker type'); return }
+    const clash = templateOverlap(templates, Number(d.day_of_week), d.start_time, d.end_time, editingTemplate.id)
+    if (clash) { toast.error(clash, { duration: 8000 }); return }
     updateMut.mutate({
       id: editingTemplate.id,
       payload: {
@@ -185,6 +196,8 @@ export default function ShiftTemplates() {
 
   // -- Duplicate --
   const duplicateTemplate = async (tmpl: ShiftTemplate, targetDay: number) => {
+    const clash = templateOverlap(templates, targetDay, tmpl.start_time, tmpl.end_time)
+    if (clash) { toast.error(clash, { duration: 8000 }); return }
     try {
       await shiftsApi.createTemplate({
         name: tmpl.name,
@@ -199,7 +212,7 @@ export default function ShiftTemplates() {
       } as unknown as Partial<ShiftTemplate>)
       qc.invalidateQueries({ queryKey: ['templates'] })
       toast.success('Template copied')
-    } catch { toast.error('Copy failed') }
+    } catch (e) { toast.error(getApiError(e, 'Copy failed'), { duration: 8000 }) }
   }
 
   const openAdd = () => {
@@ -215,6 +228,10 @@ export default function ShiftTemplates() {
 
   const byDay: Record<number, ShiftTemplate[]> = {}
   templates.forEach((t) => { byDay[t.day_of_week] = [...(byDay[t.day_of_week] ?? []), t] })
+  Object.values(byDay).forEach((list) => list.sort((a, b) => a.start_time.localeCompare(b.start_time)))
+  // Templates saved before overlaps were blocked: flag them so they can be fixed.
+  const overlapping = new Map(templates.map((t) => [t.id, templateOverlap(templates, t.day_of_week, t.start_time, t.end_time, t.id)]))
+  const overlapCount = [...overlapping.values()].filter(Boolean).length
 
   // Slot picker UI shared between create and edit
   const renderSlotPicker = (
@@ -335,6 +352,16 @@ export default function ShiftTemplates() {
         </button>
       </div>
 
+      {overlapCount > 0 && (
+        <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-ink">
+          <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" />
+          <p>
+            <strong>{overlapCount} template{overlapCount !== 1 ? 's' : ''} overlap another.</strong>{' '}
+            Shift templates can't overlap: each one should start when the previous one ends. Edit the flagged templates below.
+          </p>
+        </div>
+      )}
+
       {templates.length === 0 && (
         <div className="card p-10 text-center">
           <FileText size={32} className="text-slate-300 mx-auto mb-2" />
@@ -364,6 +391,11 @@ export default function ShiftTemplates() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-slate-800">{t.name}</p>
+                    {overlapping.get(t.id) && (
+                      <p className="flex items-center gap-1 text-xs font-medium text-warning">
+                        <AlertTriangle size={12} /> {overlapping.get(t.id)}
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500">
                       {t.start_time.slice(0, 5)} – {t.end_time.slice(0, 5)} • {slotSummary(t)}
                       {t.location && ` • ${t.location}`}
