@@ -132,7 +132,8 @@ def _mount_frontend():
         candidate = (dist_path / full_path).resolve()
         if full_path and candidate.is_file() and dist_path in candidate.parents:
             return FileResponse(candidate)
-        return FileResponse(dist_path / "index.html")
+        # Always revalidate the page so a rebuilt app (new hashed assets) shows up on the next load.
+        return FileResponse(dist_path / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 _mount_frontend()

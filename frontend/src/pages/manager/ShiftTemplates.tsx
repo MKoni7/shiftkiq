@@ -8,28 +8,12 @@ import { PageLoader } from '../../components/common/LoadingSpinner'
 import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
-import { DAY_NAMES, getApiError } from '../../lib/utils'
-import { templateOverlap } from '../../lib/templateOverlap'
+import { DAY_NAMES, getApiError, TIME_OPTIONS, formatTimeOption } from '../../lib/utils'
+import { coverageGaps, templateOverlap } from '../../lib/templateOverlap'
+import { rulesApi } from '../../api/schedule'
+import StoreHoursCard from '../../components/schedule/StoreHoursCard'
+import { Callout } from '../../ui'
 import type { WorkerType, ShiftTemplate, CustomRole } from '../../types'
-
-const TIME_OPTIONS: string[] = (() => {
-  const opts: string[] = []
-  for (let h = 0; h < 24; h++) {
-    for (let m = 0; m < 60; m += 15) {
-      opts.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-    }
-  }
-  return opts
-})()
-
-function formatTimeOption(t: string): string {
-  const [hStr, mStr] = t.split(':')
-  const h = parseInt(hStr, 10)
-  const m = parseInt(mStr, 10)
-  const period = h >= 12 ? 'PM' : 'AM'
-  const displayH = h === 0 ? 12 : h > 12 ? h - 12 : h
-  return `${displayH}:${String(m).padStart(2, '0')} ${period}`
-}
 
 interface TmplForm {
   name: string
@@ -70,12 +54,17 @@ export default function ShiftTemplates() {
   const [roleReqs, setRoleReqs] = useState<RoleReq[]>([])
   const [editRoleReqs, setEditRoleReqs] = useState<RoleReq[]>([])
   const [submitting, setSubmitting] = useState(false)
+  // Shown inside the create/edit dialogs (and above the list for "Copy to…") instead of a corner toast.
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
   const { register, handleSubmit, reset } = useForm<TmplForm>()
   const { register: registerEdit, handleSubmit: handleEditSubmit, reset: resetEdit } = useForm<EditForm>()
 
   const { data: templates = [], isLoading } = useQuery({ queryKey: ['templates'], queryFn: shiftsApi.listTemplates })
   const { data: workerTypes = [] } = useQuery({ queryKey: ['worker-types'], queryFn: workerTypesApi.list })
   const { data: customRoles = [] } = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
+  const { data: settings } = useQuery({ queryKey: ['scheduling-settings'], queryFn: rulesApi.getSettings })
 
   const deleteMut = useMutation({
     mutationFn: shiftsApi.deleteTemplate,
@@ -90,7 +79,7 @@ export default function ShiftTemplates() {
       toast.success('Template updated')
       setEditingTemplate(null)
     },
-    onError: (e) => toast.error(getApiError(e, 'Failed to update template'), { duration: 8000 }),
+    onError: (e) => setEditError(getApiError(e, "Couldn't save this template")),
   })
 
   // -- Slot helpers for create --
@@ -124,8 +113,9 @@ export default function ShiftTemplates() {
     // Check every selected day first so a clash doesn't leave the week half-created.
     for (const day of selectedDays) {
       const clash = templateOverlap(templates, day, d.start_time, d.end_time)
-      if (clash) { toast.error(clash, { duration: 8000 }); return }
+      if (clash) { setCreateError(clash); return }
     }
+    setCreateError(null)
     setSubmitting(true)
     try {
       for (const day of selectedDays) {
@@ -150,13 +140,14 @@ export default function ShiftTemplates() {
       setFlexibleRoles(false)
     } catch (e) {
       qc.invalidateQueries({ queryKey: ['templates'] })
-      toast.error(getApiError(e, 'Some templates failed to create'), { duration: 8000 })
+      setCreateError(getApiError(e, 'Some templates failed to create'))
     }
     setSubmitting(false)
   }
 
   // -- Edit --
   const openEdit = (tmpl: ShiftTemplate) => {
+    setEditError(null)
     setEditingTemplate(tmpl)
     resetEdit({
       name: tmpl.name,
@@ -178,7 +169,8 @@ export default function ShiftTemplates() {
     if (!editingTemplate) return
     if (editSlots.length === 0) { toast.error('Add at least one worker type'); return }
     const clash = templateOverlap(templates, Number(d.day_of_week), d.start_time, d.end_time, editingTemplate.id)
-    if (clash) { toast.error(clash, { duration: 8000 }); return }
+    if (clash) { setEditError(clash); return }
+    setEditError(null)
     updateMut.mutate({
       id: editingTemplate.id,
       payload: {
@@ -197,7 +189,8 @@ export default function ShiftTemplates() {
   // -- Duplicate --
   const duplicateTemplate = async (tmpl: ShiftTemplate, targetDay: number) => {
     const clash = templateOverlap(templates, targetDay, tmpl.start_time, tmpl.end_time)
-    if (clash) { toast.error(clash, { duration: 8000 }); return }
+    if (clash) { setCopyError(`Couldn't copy '${tmpl.name}' to ${DAY_NAMES[targetDay]}. ${clash}`); return }
+    setCopyError(null)
     try {
       await shiftsApi.createTemplate({
         name: tmpl.name,
@@ -212,10 +205,11 @@ export default function ShiftTemplates() {
       } as unknown as Partial<ShiftTemplate>)
       qc.invalidateQueries({ queryKey: ['templates'] })
       toast.success('Template copied')
-    } catch (e) { toast.error(getApiError(e, 'Copy failed'), { duration: 8000 }) }
+    } catch (e) { setCopyError(getApiError(e, 'Copy failed')) }
   }
 
   const openAdd = () => {
+    setCreateError(null)
     reset()
     setSelectedDays([])
     setSlots(workerTypes.length > 0 ? [{ worker_type_id: workerTypes[0].id, count: 1 }] : [])
@@ -232,6 +226,9 @@ export default function ShiftTemplates() {
   // Templates saved before overlaps were blocked: flag them so they can be fixed.
   const overlapping = new Map(templates.map((t) => [t.id, templateOverlap(templates, t.day_of_week, t.start_time, t.end_time, t.id)]))
   const overlapCount = [...overlapping.values()].filter(Boolean).length
+  const gaps = coverageGaps(templates, settings?.store_hours)
+  const gapsByDay: Record<number, string[]> = {}
+  gaps.forEach((g) => { gapsByDay[g.day] = [...(gapsByDay[g.day] ?? []), `${g.start}–${g.end}`] })
 
   // Slot picker UI shared between create and edit
   const renderSlotPicker = (
@@ -352,14 +349,25 @@ export default function ShiftTemplates() {
         </button>
       </div>
 
+      <StoreHoursCard hours={settings?.store_hours} />
+
+      {copyError && <Callout tone="danger" title="Template not copied">{copyError}</Callout>}
+
       {overlapCount > 0 && (
-        <div role="alert" className="flex items-start gap-3 rounded-lg border border-warning-border bg-warning-soft px-4 py-3 text-sm text-ink">
-          <AlertTriangle size={16} className="text-warning shrink-0 mt-0.5" />
-          <p>
-            <strong>{overlapCount} template{overlapCount !== 1 ? 's' : ''} overlap another.</strong>{' '}
-            Shift templates can't overlap: each one should start when the previous one ends. Edit the flagged templates below.
-          </p>
-        </div>
+        <Callout tone="warning" title={`${overlapCount} template${overlapCount !== 1 ? 's' : ''} overlap another`}>
+          Overlapping shifts aren't allowed: each one should start when the previous one ends. Edit the flagged templates below.
+        </Callout>
+      )}
+
+      {gaps.length > 0 && (
+        <Callout tone="warning" title={`${gaps.length} stretch${gaps.length !== 1 ? 'es' : ''} of open hours ${gaps.length !== 1 ? 'have' : 'has'} no shift`}>
+          <p>Nobody is scheduled for these times while the store is open. Add or extend a template to cover them:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {Object.entries(gapsByDay).map(([day, ranges]) => (
+              <li key={day}><span className="font-medium text-ink">{DAY_NAMES[Number(day)]}</span>: {ranges.join(', ')}</li>
+            ))}
+          </ul>
+        </Callout>
       )}
 
       {templates.length === 0 && (
@@ -371,11 +379,24 @@ export default function ShiftTemplates() {
 
       {DAY_NAMES.map((day, idx) => {
         const dayTemplates = byDay[idx] ?? []
-        if (dayTemplates.length === 0) return null
+        const dayHours = settings?.store_hours?.[String(idx)]
+        if (dayTemplates.length === 0 && !gapsByDay[idx]) return null
         return (
           <div key={idx} className="card overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
-              <h3 className="text-sm font-semibold text-slate-700">{day}</h3>
+              <h3 className="text-sm font-semibold text-slate-700">
+                {day}
+                {dayHours && (
+                  <span className="ml-2 font-normal text-ink-muted">
+                    {dayHours.closed ? 'Closed' : `Open ${dayHours.open}–${dayHours.close}`}
+                  </span>
+                )}
+              </h3>
+              {gapsByDay[idx] && (
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-warning">
+                  <AlertTriangle size={12} aria-hidden /> No shift for {gapsByDay[idx].join(', ')}
+                </p>
+              )}
             </div>
             <div className="divide-y divide-slate-100">
               {dayTemplates.map((t) => (
@@ -484,6 +505,7 @@ export default function ShiftTemplates() {
             />
             <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
           </label>
+          {createError && <Callout tone="danger" title="Template not created">{createError}</Callout>}
           <div className="flex gap-2 pt-2">
             <button type="submit" disabled={selectedDays.length === 0 || slots.length === 0 || submitting} className="btn-primary flex-1 justify-center">
               {submitting ? 'Creating…' : selectedDays.length > 0 && slots.length > 0
@@ -543,6 +565,7 @@ export default function ShiftTemplates() {
             />
             <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
           </label>
+          {editError && <Callout tone="danger" title="Changes not saved">{editError}</Callout>}
           <div className="flex gap-2 pt-2">
             <button type="submit" disabled={updateMut.isPending || editSlots.length === 0} className="btn-primary flex-1 justify-center">
               {updateMut.isPending ? 'Saving…' : 'Save Changes'}

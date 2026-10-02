@@ -1,5 +1,6 @@
 """Organization scheduling rules + weekly labour-law compliance check."""
 
+import re
 from datetime import date, timedelta
 from typing import Any, Dict, Optional
 
@@ -33,6 +34,35 @@ DEFAULT_AVAILABILITY_RULES: Dict[str, Any] = {
 }
 
 
+# Store opening hours per weekday ("0" = Monday). A day is {"closed": bool, "open": "HH:MM", "close": "HH:MM"};
+# a close at or before the open means the store closes after midnight. Days left out are "not set".
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def get_store_hours(org_settings: Optional[dict]) -> Dict[str, Any]:
+    saved = (org_settings or {}).get("store_hours") or {}
+    return {str(d): saved.get(str(d)) for d in range(7)}
+
+
+def _validate_store_hours(incoming: Dict[str, Any]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {}
+    for key, day in incoming.items():
+        if key not in {str(d) for d in range(7)}:
+            raise HTTPException(status_code=422, detail=f"Store hours: unknown day '{key}' (use 0 for Monday to 6 for Sunday)")
+        if day is None:
+            continue
+        if day.get("closed"):
+            out[key] = {"closed": True, "open": None, "close": None}
+            continue
+        open_, close = day.get("open"), day.get("close")
+        if not (isinstance(open_, str) and _HHMM.match(open_) and isinstance(close, str) and _HHMM.match(close)):
+            raise HTTPException(status_code=422, detail="Store hours need an opening and closing time (HH:MM) for each open day")
+        if open_ == close:
+            raise HTTPException(status_code=422, detail="Store hours: opening and closing times can't be the same")
+        out[key] = {"closed": False, "open": open_, "close": close}
+    return out
+
+
 def get_swap_rules(org_settings: Optional[dict]) -> Dict[str, Any]:
     out = dict(DEFAULT_SWAP_RULES)
     out.update({k: v for k, v in ((org_settings or {}).get("swap_rules") or {}).items() if k in out})
@@ -62,6 +92,7 @@ def get_scheduling_settings(
         "labour_rules": lr.get_rules(org.settings),
         "swap_rules": get_swap_rules(org.settings),
         "availability_rules": get_availability_rules(org.settings),
+        "store_hours": get_store_hours(org.settings),
         "minimum_wage_today": lr.minimum_wage_on(date.today(), lr.get_rules(org.settings)),
     }
 
@@ -70,6 +101,7 @@ class SchedulingSettingsUpdate(BaseModel):
     labour_rules: Optional[Dict[str, Any]] = None
     swap_rules: Optional[Dict[str, Any]] = None
     availability_rules: Optional[Dict[str, Any]] = None
+    store_hours: Optional[Dict[str, Any]] = None  # replaces all days at once
 
 
 @router.put("/scheduling")
@@ -91,6 +123,8 @@ def update_scheduling_settings(
         merged = dict(settings.get(key) or {})
         merged.update({k: v for k, v in incoming.items() if k in defaults})
         settings[key] = merged
+    if payload.store_hours is not None:
+        settings["store_hours"] = _validate_store_hours(payload.store_hours)
     org.settings = settings
     log_action(
         db, org_id=org.id, user=current_user,

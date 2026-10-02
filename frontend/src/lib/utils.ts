@@ -60,3 +60,23 @@ export function getApiError(err: unknown, fallback = 'Something went wrong'): st
   if (Array.isArray(detail) && detail.length > 0) return detail.map((d: { msg?: string }) => d.msg ?? '').join('; ')
   return fallback
 }
+
+/** Every 15 minutes, "00:00" to "23:45". */
+export const TIME_OPTIONS: string[] = (() => {
+  const opts: string[] = []
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      opts.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
+    }
+  }
+  return opts
+})()
+
+export function formatTimeOption(t: string): string {
+  const [hStr, mStr] = t.split(':')
+  const h = parseInt(hStr, 10)
+  const m = parseInt(mStr, 10)
+  const period = h >= 12 ? 'PM' : 'AM'
+  const displayH = h === 0 ? 12 : h > 12 ? h - 12 : h
+  return `${displayH}:${String(m).padStart(2, '0')} ${period}`
+}

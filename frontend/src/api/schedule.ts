@@ -38,6 +38,16 @@ export interface ComplianceReport {
   minimum_wage: number
 }
 
+/** One weekday's opening hours; a close at or before the open runs past midnight. */
+export interface StoreDayHours {
+  closed: boolean
+  open: string | null
+  close: string | null
+}
+
+/** Keyed "0" (Monday) to "6" (Sunday); null means the day hasn't been set yet. */
+export type StoreHours = Record<string, StoreDayHours | null>
+
 export interface SchedulingSettings {
   labour_rules: Record<string, number | boolean | string | null>
   swap_rules: {
@@ -47,6 +57,7 @@ export interface SchedulingSettings {
     auto_approve_min_hours_notice: number
   }
   availability_rules: { lock_days: number; reminder_days_before_end: number }
+  store_hours: StoreHours
   minimum_wage_today: number
 }
 
@@ -54,7 +65,7 @@ export const rulesApi = {
   compliance: (week_start: string) =>
     api.get<ComplianceReport>('/org-settings/compliance', { params: { week_start } }).then((r) => r.data),
   getSettings: () => api.get<SchedulingSettings>('/org-settings/scheduling').then((r) => r.data),
-  updateSettings: (payload: Partial<{ labour_rules: Record<string, unknown>; swap_rules: Record<string, unknown>; availability_rules: Record<string, unknown> }>) =>
+  updateSettings: (payload: Partial<{ labour_rules: Record<string, unknown>; swap_rules: Record<string, unknown>; availability_rules: Record<string, unknown>; store_hours: StoreHours }>) =>
     api.put<SchedulingSettings>('/org-settings/scheduling', payload).then((r) => r.data),
 }
 

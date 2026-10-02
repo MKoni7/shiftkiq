@@ -30,6 +30,8 @@ DEMO_HOURS = {
     "Lunch rush": (time(12), time(16)),
     "Close": (time(16), time(22)),
 }
+# Open 09:00-22:00 every day, which the templates above cover exactly.
+DEMO_STORE_HOURS = {str(d): {"closed": False, "open": "09:00", "close": "22:00"} for d in range(7)}
 
 
 def ensure_admin(db):
@@ -65,10 +67,14 @@ def main():
     existing = db.query(Organization).filter(Organization.slug == "demo-diner").first()
     if existing:
         retime_demo_templates(db, existing)
+        if not (existing.settings or {}).get("store_hours"):
+            existing.settings = {**(existing.settings or {}), "store_hours": DEMO_STORE_HOURS}
+            db.commit()
+            print("Added demo store hours.")
         print("Demo data already exists.")
         return
 
-    org = Organization(name="Demo Diner", slug="demo-diner", timezone="America/Toronto", settings={})
+    org = Organization(name="Demo Diner", slug="demo-diner", timezone="America/Toronto", settings={"store_hours": DEMO_STORE_HOURS})
     db.add(org)
     db.flush()
 

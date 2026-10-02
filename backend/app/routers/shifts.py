@@ -129,13 +129,13 @@ def _ensure_no_template_overlap(db: Session, org_id: str, day_of_week: int, star
         os_, oe = _week_span(other.day_of_week, other.start_time, other.end_time)
         for shift in (-WEEK_MINUTES, 0, WEEK_MINUTES):  # Sunday night can run into Monday
             if s < oe + shift and os_ + shift < e:
-                fix = (f"start at {other.end_time.strftime('%H:%M')} or later" if os_ + shift <= s
-                       else f"end by {other.start_time.strftime('%H:%M')}")
+                fix = (f"start it at {other.end_time.strftime('%H:%M')} or later" if os_ + shift <= s
+                       else f"end it by {other.start_time.strftime('%H:%M')}")
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
-                    detail=(f"Overlaps '{other.name}' on {DAY_NAMES[other.day_of_week]} "
-                            f"({other.start_time.strftime('%H:%M')}–{other.end_time.strftime('%H:%M')}). "
-                            f"Shift templates can't overlap, so {fix}."),
+                    detail=(f"Overlapping shifts aren't allowed. This shift would overlap '{other.name}' on "
+                            f"{DAY_NAMES[other.day_of_week]} ({other.start_time.strftime('%H:%M')}–"
+                            f"{other.end_time.strftime('%H:%M')}), so {fix}."),
                 )
 
 

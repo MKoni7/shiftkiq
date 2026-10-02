@@ -26,14 +26,14 @@ def test_overlapping_template_is_rejected_with_fix(client, make):
     _create(client, m, grill, 0, "09:00", "14:00", "Open")
     r = _create(client, m, grill, 0, "09:00", "17:00", "Midday")
     assert r.status_code == 409
-    assert "'Open'" in r.json()["detail"] and "start at 14:00" in r.json()["detail"]
+    assert "Overlapping shifts aren't allowed" in r.json()["detail"] and "'Open'" in r.json()["detail"] and "start it at 14:00" in r.json()["detail"]
 
 
 def test_new_template_before_existing_must_end_by_its_start(client, make):
     m, grill, _ = _setup(make)
     _create(client, m, grill, 0, "14:00", "18:00", "Midday")
     r = _create(client, m, grill, 0, "09:00", "15:00", "Open")
-    assert r.status_code == 409 and "end by 14:00" in r.json()["detail"]
+    assert r.status_code == 409 and "end it by 14:00" in r.json()["detail"]
 
 
 def test_same_times_on_other_days_are_fine(client, make):
