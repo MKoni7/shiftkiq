@@ -76,6 +76,7 @@ set "ENABLE_DAILY_JOBS=false"
 
 echo.
 echo  Shiftkiq is running at  http://localhost:9050
+echo  Admin login:   admin.demo@example.com   /  demo1234
 echo  Owner login:   owner.demo@example.com   /  demo1234
 echo  Worker login:  sarah.demo@example.com   /  demo1234
 echo  Close this window to stop the app.
