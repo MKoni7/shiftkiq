@@ -227,6 +227,10 @@ export default function ShiftTemplates() {
   const overlapping = new Map(templates.map((t) => [t.id, templateOverlap(templates, t.day_of_week, t.start_time, t.end_time, t.id)]))
   const overlapCount = [...overlapping.values()].filter(Boolean).length
   const gaps = coverageGaps(templates, settings?.store_hours)
+  // Templates on a day the store is marked closed would schedule people when nobody's open.
+  const onClosedDay = (t: ShiftTemplate) => !!settings?.store_hours?.[String(t.day_of_week)]?.closed
+  const closedDayCount = templates.filter(onClosedDay).length
+  const closedDays = [...new Set(templates.filter(onClosedDay).map((t) => t.day_of_week))].sort().map((d) => DAY_NAMES[d])
   const gapsByDay: Record<number, string[]> = {}
   gaps.forEach((g) => { gapsByDay[g.day] = [...(gapsByDay[g.day] ?? []), `${g.start}–${g.end}`] })
 
@@ -359,6 +363,13 @@ export default function ShiftTemplates() {
         </Callout>
       )}
 
+      {closedDayCount > 0 && (
+        <Callout tone="warning" title={`${closedDayCount} template${closedDayCount !== 1 ? 's are' : ' is'} on a day the store is closed`}>
+          {closedDays.join(', ')} {closedDays.length !== 1 ? 'are' : 'is'} marked closed in store hours but still
+          {closedDays.length !== 1 ? ' have' : ' has'} shift templates. Delete those templates, or update the store hours if you're open.
+        </Callout>
+      )}
+
       {gaps.length > 0 && (
         <Callout tone="warning" title={`${gaps.length} stretch${gaps.length !== 1 ? 'es' : ''} of open hours ${gaps.length !== 1 ? 'have' : 'has'} no shift`}>
           <p>Nobody is scheduled for these times while the store is open. Add or extend a template to cover them:</p>
@@ -412,6 +423,11 @@ export default function ShiftTemplates() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-slate-800">{t.name}</p>
+                    {onClosedDay(t) && (
+                      <p className="flex items-center gap-1 text-xs font-medium text-warning">
+                        <AlertTriangle size={12} aria-hidden /> The store is closed on {DAY_NAMES[t.day_of_week]}, so this shift won't be needed.
+                      </p>
+                    )}
                     {overlapping.get(t.id) && (
                       <p className="flex items-center gap-1 text-xs font-medium text-warning">
                         <AlertTriangle size={12} /> {overlapping.get(t.id)}

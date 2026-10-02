@@ -81,6 +81,7 @@ echo  Owner login:   owner.demo@example.com   /  demo1234
 echo  Worker login:  sarah.demo@example.com   /  demo1234
 echo  Close this window to stop the app.
 echo.
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 5; Start-Process 'http://localhost:9050/login'"
+REM tools\start-local.ps1 sets SHIFTKIQ_NO_BROWSER and opens Chrome itself
+if not defined SHIFTKIQ_NO_BROWSER start "" /b powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep 5; Start-Process 'http://localhost:9050/login'"
 ".venv-local\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 9050
 pause
