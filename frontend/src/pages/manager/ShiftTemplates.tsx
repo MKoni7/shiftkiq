@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2, FileText, X, Pencil, Shield, AlertTriangle } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
@@ -7,7 +7,8 @@ import { rolesApi } from '../../api/roles'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useForm } from 'react-hook-form'
 import { DAY_NAMES, getApiError, TIME_OPTIONS, formatTimeOption } from '../../lib/utils'
-import { coverageGaps, templateOverlap } from '../../lib/templateOverlap'
+import { coverageGaps, newProblems, savedProblems, suggestedStart, OVERLAP_PREFIX } from '../../lib/templateRules'
+import DayTimeline from '../../components/schedule/DayTimeline'
 import { rulesApi } from '../../api/schedule'
 import StoreHoursCard from '../../components/schedule/StoreHoursCard'
 import { Callout, Modal } from '../../ui'
@@ -57,8 +58,10 @@ export default function ShiftTemplates() {
   const [createError, setCreateError] = useState<string | null>(null)
   const [editError, setEditError] = useState<string | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
-  const { register, handleSubmit, reset } = useForm<TmplForm>()
-  const { register: registerEdit, handleSubmit: handleEditSubmit, reset: resetEdit } = useForm<EditForm>()
+  const { register, handleSubmit, reset, watch, setValue } = useForm<TmplForm>()
+  const { register: registerEdit, handleSubmit: handleEditSubmit, reset: resetEdit, watch: watchEdit } = useForm<EditForm>()
+  // Once the owner picks a start time themselves, stop prefilling it from the day's last template.
+  const [startTouched, setStartTouched] = useState(false)
 
   const { data: templates = [], isLoading } = useQuery({ queryKey: ['templates'], queryFn: shiftsApi.listTemplates })
   const { data: workerTypes = [] } = useQuery({ queryKey: ['worker-types'], queryFn: workerTypesApi.list })
@@ -109,11 +112,8 @@ export default function ShiftTemplates() {
   const onSubmit = async (d: TmplForm) => {
     if (selectedDays.length === 0) { showErrorToast('Pick at least one day'); return }
     if (slots.length === 0) { showErrorToast('Add at least one worker type'); return }
-    // Check every selected day first so a clash doesn't leave the week half-created.
-    for (const day of selectedDays) {
-      const clash = templateOverlap(templates, day, d.start_time, d.end_time)
-      if (clash) { setCreateError(clash); return }
-    }
+    // Checked live for every selected day, so a clash never leaves the week half-created.
+    if (createProblems.length) return
     setCreateError(null)
     setSubmitting(true)
     try {
@@ -167,8 +167,7 @@ export default function ShiftTemplates() {
   const onEditSubmit = (d: EditForm) => {
     if (!editingTemplate) return
     if (editSlots.length === 0) { showErrorToast('Add at least one worker type'); return }
-    const clash = templateOverlap(templates, Number(d.day_of_week), d.start_time, d.end_time, editingTemplate.id)
-    if (clash) { setEditError(clash); return }
+    if (editProblems.length) return
     setEditError(null)
     updateMut.mutate({
       id: editingTemplate.id,
@@ -187,8 +186,8 @@ export default function ShiftTemplates() {
 
   // -- Duplicate --
   const duplicateTemplate = async (tmpl: ShiftTemplate, targetDay: number) => {
-    const clash = templateOverlap(templates, targetDay, tmpl.start_time, tmpl.end_time)
-    if (clash) { setCopyError(`Couldn't copy '${tmpl.name}' to ${DAY_NAMES[targetDay]}. ${clash}`); return }
+    const clash = newProblems(templates, targetDay, tmpl)[0]
+    if (clash) { setCopyError(`Couldn't copy ${tmpl.name} to ${DAY_NAMES[targetDay]}. ${clash}`); return }
     setCopyError(null)
     try {
       await shiftsApi.createTemplate({
@@ -209,7 +208,8 @@ export default function ShiftTemplates() {
 
   const openAdd = () => {
     setCreateError(null)
-    reset()
+    setStartTouched(false)
+    reset({ name: '', start_time: '09:00', end_time: '17:00', location: '' })
     setSelectedDays([])
     setSlots(workerTypes.length > 0 ? [{ worker_type_id: workerTypes[0].id, count: 1 }] : [])
     setRoleReqs([])
@@ -217,14 +217,30 @@ export default function ShiftTemplates() {
     setShowAdd(true)
   }
 
+  // Prefill the start with the end of the first selected day's last template (templates run back to back).
+  const firstDay = selectedDays.length ? Math.min(...selectedDays) : undefined
+  useEffect(() => {
+    if (!showAdd || startTouched || firstDay === undefined) return
+    setValue('start_time', suggestedStart(templates, firstDay))
+  }, [showAdd, startTouched, firstDay, templates, setValue])
+
+  // Live checks with validateDayTemplates(), as the owner types.
+  const [cName, cStart, cEnd] = watch(['name', 'start_time', 'end_time'])
+  const createProblems = [...selectedDays].sort().flatMap((day) =>
+    newProblems(templates, day, { name: cName ?? '', start_time: cStart ?? '', end_time: cEnd ?? '' })
+      .map((m) => (selectedDays.length > 1 ? `${DAY_NAMES[day]}: ${m}` : m)))
+  const [eName, eDay, eStart, eEnd] = watchEdit(['name', 'day_of_week', 'start_time', 'end_time'])
+  const editProblems = editingTemplate
+    ? newProblems(templates, Number(eDay ?? editingTemplate.day_of_week), { name: eName ?? '', start_time: eStart ?? '', end_time: eEnd ?? '' }, editingTemplate.id)
+    : []
+
   if (isLoading) return <PageLoader />
 
   const byDay: Record<number, ShiftTemplate[]> = {}
   templates.forEach((t) => { byDay[t.day_of_week] = [...(byDay[t.day_of_week] ?? []), t] })
   Object.values(byDay).forEach((list) => list.sort((a, b) => a.start_time.localeCompare(b.start_time)))
-  // Templates saved before overlaps were blocked: flag them so they can be fixed.
-  const overlapping = new Map(templates.map((t) => [t.id, templateOverlap(templates, t.day_of_week, t.start_time, t.end_time, t.id)]))
-  const overlapCount = [...overlapping.values()].filter(Boolean).length
+  // Templates saved before overlaps were blocked: flag them until they're fixed (nothing is changed for them).
+  const saved = savedProblems(templates)
   const gaps = coverageGaps(templates, settings?.store_hours)
   // Templates on a day the store is marked closed would schedule people when nobody's open.
   const onClosedDay = (t: ShiftTemplate) => !!settings?.store_hours?.[String(t.day_of_week)]?.closed
@@ -356,11 +372,14 @@ export default function ShiftTemplates() {
 
       {copyError && <Callout tone="danger" title="Template not copied">{copyError}</Callout>}
 
-      {overlapCount > 0 && (
-        <Callout tone="warning" title={`${overlapCount} template${overlapCount !== 1 ? 's' : ''} overlap another`}>
-          Overlapping shifts aren't allowed: each one should start when the previous one ends. Edit the flagged templates below.
-        </Callout>
-      )}
+      {Object.entries(saved.byDay).map(([day, problems]) => {
+        const count = (byDay[Number(day)] ?? []).filter((t) => saved.involved.has(t.id)).length
+        return (
+          <Callout key={day} tone="warning" title={`${count} templates overlap on ${DAY_NAMES[Number(day)]} — fix them so your schedule reads clearly`}>
+            {problems.map((m) => <p key={m} className="m-0">{m.replace(`${OVERLAP_PREFIX} `, '')}</p>)}
+          </Callout>
+        )
+      })}
 
       {closedDayCount > 0 && (
         <Callout tone="warning" title={`${closedDayCount} template${closedDayCount !== 1 ? 's are' : ' is'} on a day the store is closed`}>
@@ -407,6 +426,7 @@ export default function ShiftTemplates() {
                   <AlertTriangle size={12} aria-hidden /> No shift for {gapsByDay[idx].join(', ')}
                 </p>
               )}
+              <DayTimeline templates={dayTemplates} hours={dayHours} overlapping={saved.involved} />
             </div>
             <div className="divide-y divide-slate-100">
               {dayTemplates.map((t) => (
@@ -427,9 +447,9 @@ export default function ShiftTemplates() {
                         <AlertTriangle size={12} aria-hidden /> The store is closed on {DAY_NAMES[t.day_of_week]}, so this shift won't be needed.
                       </p>
                     )}
-                    {overlapping.get(t.id) && (
+                    {saved.involved.has(t.id) && (
                       <p className="flex items-center gap-1 text-xs font-medium text-warning">
-                        <AlertTriangle size={12} /> {overlapping.get(t.id)}
+                        <AlertTriangle size={12} aria-hidden /> Overlaps another template on {DAY_NAMES[t.day_of_week]}. Change its times so they run back to back.
                       </p>
                     )}
                     <p className="text-xs text-slate-500">
@@ -490,7 +510,7 @@ export default function ShiftTemplates() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="label">Start</label>
-              <select {...register('start_time', { required: true })} className="input">
+              <select {...register('start_time', { required: true, onChange: () => setStartTouched(true) })} className="input">
                 {TIME_OPTIONS.map(t => (
                   <option key={t} value={t}>{formatTimeOption(t)}</option>
                 ))}
@@ -520,9 +540,14 @@ export default function ShiftTemplates() {
             />
             <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
           </label>
+          {createProblems.length > 0 && (
+            <Callout tone="danger" title={createProblems.some((m) => m.includes(OVERLAP_PREFIX)) ? "Overlapping shifts aren't allowed" : 'Check the times'}>
+              {createProblems.map((m) => <p key={m} className="m-0">{m.replace(`${OVERLAP_PREFIX} `, '')}</p>)}
+            </Callout>
+          )}
           {createError && <Callout tone="danger" title="Template not created">{createError}</Callout>}
           <div className="flex gap-2 pt-2">
-            <button type="submit" disabled={selectedDays.length === 0 || slots.length === 0 || submitting} className="btn-primary flex-1 justify-center">
+            <button type="submit" disabled={selectedDays.length === 0 || slots.length === 0 || submitting || createProblems.length > 0} className="btn-primary flex-1 justify-center">
               {submitting ? 'Creating…' : selectedDays.length > 0 && slots.length > 0
                 ? `Create for ${selectedDays.length} day${selectedDays.length !== 1 ? 's' : ''}`
                 : 'Pick days & staff above'}
@@ -580,9 +605,14 @@ export default function ShiftTemplates() {
             />
             <span className="text-sm text-slate-700">Flexible roles — let one employee cover multiple roles during this shift (e.g. Cook + Cashier)</span>
           </label>
+          {editProblems.length > 0 && (
+            <Callout tone="danger" title={editProblems.some((m) => m.includes(OVERLAP_PREFIX)) ? "Overlapping shifts aren't allowed" : 'Check the times'}>
+              {editProblems.map((m) => <p key={m} className="m-0">{m.replace(`${OVERLAP_PREFIX} `, '')}</p>)}
+            </Callout>
+          )}
           {editError && <Callout tone="danger" title="Changes not saved">{editError}</Callout>}
           <div className="flex gap-2 pt-2">
-            <button type="submit" disabled={updateMut.isPending || editSlots.length === 0} className="btn-primary flex-1 justify-center">
+            <button type="submit" disabled={updateMut.isPending || editSlots.length === 0 || editProblems.length > 0} className="btn-primary flex-1 justify-center">
               {updateMut.isPending ? 'Saving…' : 'Save Changes'}
             </button>
             <button type="button" onClick={() => setEditingTemplate(null)} className="btn-secondary">Cancel</button>

@@ -24,6 +24,7 @@ from app.schemas.shift import (
 )
 from app.services.audit_service import log_action
 from app.services.org_guard import ensure_in_org
+from app.services import template_rules as tr
 
 router = APIRouter()
 
@@ -106,37 +107,22 @@ def _enrich_template(t: ShiftTemplate) -> dict:
     }
 
 
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-WEEK_MINUTES = 7 * 24 * 60
+def _ensure_valid_day_templates(db: Session, org_id: str, name: str, day_of_week: int, start, end, exclude_id: Optional[str] = None):
+    """Reject a template that would overlap another on the same day (or end before it starts).
 
-
-def _week_span(day_of_week: int, start, end) -> tuple[int, int]:
-    """Minutes from Monday 00:00. An end at or before the start runs past midnight."""
-    s = day_of_week * 1440 + start.hour * 60 + start.minute
-    e = day_of_week * 1440 + end.hour * 60 + end.minute
-    if e <= s:
-        e += 1440
-    return s, e
-
-
-def _ensure_no_template_overlap(db: Session, org_id: str, day_of_week: int, start, end, exclude_id: Optional[str] = None):
-    """Templates may touch (one starts when the previous ends) but never overlap, including across midnight."""
-    s, e = _week_span(day_of_week, start, end)
-    q = db.query(ShiftTemplate).filter(ShiftTemplate.organization_id == org_id)
+    Same rule and wording as validateDayTemplates() in the Shift templates form (lib/templates.ts).
+    """
+    others = db.query(ShiftTemplate).filter(
+        ShiftTemplate.organization_id == org_id,
+        ShiftTemplate.day_of_week == day_of_week,
+    )
     if exclude_id:
-        q = q.filter(ShiftTemplate.id != exclude_id)
-    for other in q.all():
-        os_, oe = _week_span(other.day_of_week, other.start_time, other.end_time)
-        for shift in (-WEEK_MINUTES, 0, WEEK_MINUTES):  # Sunday night can run into Monday
-            if s < oe + shift and os_ + shift < e:
-                fix = (f"start it at {other.end_time.strftime('%H:%M')} or later" if os_ + shift <= s
-                       else f"end it by {other.start_time.strftime('%H:%M')}")
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=(f"Overlapping shifts aren't allowed. This shift would overlap '{other.name}' on "
-                            f"{DAY_NAMES[other.day_of_week]} ({other.start_time.strftime('%H:%M')}–"
-                            f"{other.end_time.strftime('%H:%M')}), so {fix}."),
-                )
+        others = others.filter(ShiftTemplate.id != exclude_id)
+    candidate = tr.TemplateRange(name=name, start=tr.parse_time(start), end=tr.parse_time(end, is_end=True), id="__candidate__")
+    problems = tr.validate_day_templates([tr.from_model(o) for o in others.all()] + [candidate])
+    mine = [p for p in problems if "__candidate__" in p.template_ids]
+    if mine:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=mine[0].message)
 
 
 @router.get("/templates", response_model=List[dict])
@@ -161,7 +147,7 @@ def create_template(
         worker_type_ids=[payload.worker_type_id] + [sl.worker_type_id for sl in (payload.slots or [])],
         custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
     )
-    _ensure_no_template_overlap(db, current_user.organization_id, payload.day_of_week, payload.start_time, payload.end_time)
+    _ensure_valid_day_templates(db, current_user.organization_id, payload.name, payload.day_of_week, payload.start_time, payload.end_time)
     data = payload.model_dump(exclude={"slots", "role_requirements"})
     # Fall back to the first slot's worker_type_id when top-level is missing
     if not data.get("worker_type_id") and payload.slots:
@@ -210,8 +196,9 @@ def update_template(
         custom_role_ids=[rr.custom_role_id for rr in (payload.role_requirements or [])],
     )
     update_data = payload.model_dump(exclude_unset=True, exclude={"slots", "role_requirements"})
-    _ensure_no_template_overlap(
+    _ensure_valid_day_templates(
         db, current_user.organization_id,
+        update_data.get("name", tmpl.name),
         update_data.get("day_of_week", tmpl.day_of_week),
         update_data.get("start_time", tmpl.start_time),
         update_data.get("end_time", tmpl.end_time),
