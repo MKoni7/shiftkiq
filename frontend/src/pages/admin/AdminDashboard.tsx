@@ -5,8 +5,8 @@ import {
   UserCog, Zap,
 } from 'lucide-react'
 import { adminApi, type AdminAnalytics, type GrowthPoint } from '../../api/admin'
-import StatCard from '../../components/common/StatCard'
 import { PageLoader } from '../../components/common/LoadingSpinner'
+import { StatCard } from '../../ui'
 
 // ── Tiny bar chart (no chart lib needed) ──
 function MiniBarChart({ data, color = 'bg-brand-500' }: { data: GrowthPoint[]; color?: string }) {
@@ -129,29 +129,27 @@ export default function AdminDashboard() {
       {/* ── Top-level stat cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
-          title="Total Organizations"
+          label="Total Organizations"
           value={stats?.total_organizations ?? 0}
-          icon={<Building2 size={22} />}
-          subtitle={a ? `+${a.last_30_days.new_orgs} this month` : undefined}
+          icon={Building2}
+          delta={a ? `+${a.last_30_days.new_orgs} this month` : undefined}
         />
         <StatCard
-          title="Active Organizations"
+          label="Active Organizations"
           value={stats?.active_organizations ?? 0}
-          icon={<CheckCircle size={22} />}
-          color="bg-green-50 text-green-600"
+          icon={CheckCircle}
+          tone="success"
         />
         <StatCard
-          title="Total Users"
+          label="Total Users"
           value={stats?.total_users ?? 0}
-          icon={<Users size={22} />}
-          color="bg-purple-50 text-purple-600"
-          subtitle={a ? `+${a.last_30_days.new_users} this month` : undefined}
+          icon={Users}
+          delta={a ? `+${a.last_30_days.new_users} this month` : undefined}
         />
         <StatCard
-          title="Active Users"
+          label="Active Users"
           value={stats?.active_users ?? 0}
-          icon={<Activity size={22} />}
-          color="bg-blue-50 text-blue-600"
+          icon={Activity}
         />
       </div>
 

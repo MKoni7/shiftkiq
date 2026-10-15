@@ -9,9 +9,8 @@ import { swapApi } from '../../api/swap'
 import { newsApi } from '../../api/news'
 import AnnouncementBanner from '../../components/common/AnnouncementBanner'
 import { toISODateString, getMondayOfWeek } from '../../lib/utils'
-import StatCard from '../../components/common/StatCard'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { StatusBadge } from '../../ui'
+import { StatCard, StatusBadge } from '../../ui'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -85,31 +84,30 @@ export default function ManagerDashboard() {
       {/* Stats grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
-          title="Weekly Coverage"
+          label="Weekly Coverage"
           value={`${coveragePct}%`}
-          subtitle={`${assignedShifts} of ${totalShifts} shifts filled`}
-          icon={<TrendingUp size={22} />}
-          color={coveragePct >= 80 ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600'}
+          delta={`${assignedShifts} of ${totalShifts} shifts filled`}
+          icon={TrendingUp}
+          tone={coveragePct >= 80 ? 'success' : 'warning'}
         />
         <StatCard
-          title="Active Workers"
+          label="Active Workers"
           value={workers.length}
-          subtitle={`${users.filter((u) => u.role === 'manager' || u.role === 'owner').length} managers`}
-          icon={<Users size={22} />}
+          delta={`${users.filter((u) => u.role === 'manager' || u.role === 'owner').length} managers`}
+          icon={Users}
         />
         <StatCard
-          title="Shifts This Week"
+          label="Shifts This Week"
           value={totalShifts}
-          subtitle={`${totalShifts - assignedShifts} unassigned`}
-          icon={<Calendar size={22} />}
-          color="bg-indigo-50 text-indigo-600"
+          delta={`${totalShifts - assignedShifts} unassigned`}
+          icon={Calendar}
         />
         <StatCard
-          title="Open for Pickup"
+          label="Open for Pickup"
           value={openShifts}
-          subtitle="Workers can claim these"
-          icon={<AlertTriangle size={22} />}
-          color={openShifts > 0 ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-400'}
+          delta="Workers can claim these"
+          icon={AlertTriangle}
+          tone={openShifts > 0 ? 'danger' : 'brand'}
         />
       </div>
 

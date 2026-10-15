@@ -8,11 +8,10 @@ import { newsApi } from '../../api/news'
 import { useAuthStore } from '../../store/authStore'
 import { useNotificationStore } from '../../store/notificationStore'
 import { getMondayOfWeek, toISODateString, formatTime, getApiError } from '../../lib/utils'
-import StatCard from '../../components/common/StatCard'
 import AnnouncementBanner from '../../components/common/AnnouncementBanner'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
-import { StatusBadge } from '../../ui'
+import { StatCard, StatusBadge } from '../../ui'
 
 export default function WorkerDashboard() {
   const { user } = useAuthStore()
@@ -70,10 +69,10 @@ export default function WorkerDashboard() {
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard title="This Week's Shifts" value={myShifts.length} icon={<Calendar size={22} />} />
-        <StatCard title="This Week's Hours" value={`${totalHours.toFixed(1)}h`} icon={<Clock size={22} />} color="bg-purple-50 text-purple-600" />
-        <StatCard title="Today's Shifts" value={todayShifts.length} icon={<CheckCircle size={22} />} color="bg-green-50 text-green-600" />
-        <StatCard title="Open for Pickup" value={openShifts.length} icon={<AlertCircle size={22} />} color="bg-amber-50 text-amber-600" />
+        <StatCard label="This Week's Shifts" value={myShifts.length} icon={Calendar} />
+        <StatCard label="This Week's Hours" value={`${totalHours.toFixed(1)}h`} icon={Clock} />
+        <StatCard label="Today's Shifts" value={todayShifts.length} icon={CheckCircle} tone="success" />
+        <StatCard label="Open for Pickup" value={openShifts.length} icon={AlertCircle} tone="warning" />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

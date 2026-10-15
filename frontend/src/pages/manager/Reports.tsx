@@ -5,8 +5,8 @@ import { BarChart3, TrendingUp, DollarSign, Users, Calendar } from 'lucide-react
 import { shiftsApi } from '../../api/shifts'
 import { usersApi } from '../../api/users'
 import { getMondayOfWeek, toISODateString } from '../../lib/utils'
-import StatCard from '../../components/common/StatCard'
 import { PageLoader } from '../../components/common/LoadingSpinner'
+import { StatCard } from '../../ui'
 
 export default function Reports() {
   const [weekStart, setWeekStart] = useState(() => getMondayOfWeek(new Date()))
@@ -73,11 +73,11 @@ export default function Reports() {
 
       {/* KPI row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <StatCard title="Coverage" value={`${coverage}%`} subtitle={`${assigned.length}/${shifts.length} shifts`} icon={<TrendingUp size={22} />} color={coverage >= 80 ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600'} />
-        <StatCard title="Total Shifts" value={shifts.length} subtitle={`${shifts.filter((s) => s.is_open_for_pickup).length} open for pickup`} icon={<Calendar size={22} />} />
-        <StatCard title="Est. Labour Cost" value={totalCost > 0 ? `$${totalCost.toFixed(0)}` : '—'} subtitle={totalOvertimeCost > 0 ? `incl. $${totalOvertimeCost.toFixed(0)} overtime` : 'Based on hourly rates'} icon={<DollarSign size={22} />} color="bg-emerald-50 text-emerald-600" />
-        <StatCard title="Total Hours" value={`${totalHours.toFixed(1)}h`} subtitle={`across ${workers.length} workers`} icon={<Users size={22} />} color="bg-purple-50 text-purple-600" />
-        <StatCard title="Overtime" value={totalOvertimeHours > 0 ? `${totalOvertimeHours.toFixed(1)}h` : '0h'} subtitle={totalOvertimeHours > 0 ? `${Object.values(costByWorker).filter(w => w.overtimeHours > 0).length} worker(s)` : 'No overtime this week'} icon={<BarChart3 size={22} />} color={totalOvertimeHours > 0 ? 'bg-red-50 text-red-600' : 'bg-slate-50 text-slate-500'} />
+        <StatCard label="Coverage" value={`${coverage}%`} delta={`${assigned.length}/${shifts.length} shifts`} icon={TrendingUp} tone={coverage >= 80 ? 'success' : 'warning'} />
+        <StatCard label="Total Shifts" value={shifts.length} delta={`${shifts.filter((s) => s.is_open_for_pickup).length} open for pickup`} icon={Calendar} />
+        <StatCard label="Est. Labour Cost" value={totalCost > 0 ? `$${totalCost.toFixed(0)}` : '—'} delta={totalOvertimeCost > 0 ? `incl. $${totalOvertimeCost.toFixed(0)} overtime` : 'Based on hourly rates'} icon={DollarSign} tone="success" />
+        <StatCard label="Total Hours" value={`${totalHours.toFixed(1)}h`} delta={`across ${workers.length} workers`} icon={Users} />
+        <StatCard label="Overtime" value={totalOvertimeHours > 0 ? `${totalOvertimeHours.toFixed(1)}h` : '0h'} delta={totalOvertimeHours > 0 ? `${Object.values(costByWorker).filter(w => w.overtimeHours > 0).length} worker(s)` : 'No overtime this week'} icon={BarChart3} tone={totalOvertimeHours > 0 ? 'danger' : 'brand'} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
