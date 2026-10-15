@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { roleColor } from '../lib/format'
 import { formatHour, formatRange, validateDayTemplates, type ShiftTemplateRange } from '../lib/templates'
@@ -47,8 +47,22 @@ export interface ScheduleCalendarProps {
   now?: number
   onBlockClick?: (dayIndex: number, blockIndex: number) => void
   onWorkerClick?: (dayIndex: number, blockIndex: number, workerIndex: number) => void
+  /**
+   * Drag-to-assign: people (assigned, covering or proposed) can be dragged onto an open spot.
+   * Called on drop; check the rules there and say why if it can't happen.
+   */
+  onWorkerDrop?: (from: WorkerRef, to: WorkerRef) => void
   className?: string
 }
+
+/** Where a person sits in `days`: day, block (template) and worker index. */
+export interface WorkerRef {
+  day: number
+  block: number
+  worker: number
+}
+
+const DRAG_TYPE = 'application/x-shiftkiq-worker'
 
 const TAG: Partial<Record<CalendarWorkerState, string>> = { callout: 'Called out', cover: 'Covering', proposed: 'New' }
 
@@ -81,7 +95,7 @@ const tagColor: Record<CalendarWorkerState, string> = {
  * uses the full width of its day.
  */
 export function ScheduleCalendar({
-  days, startHour = 6, endHour = 24, hourHeight = 40, showNames = false, now, onBlockClick, onWorkerClick, className,
+  days, startHour = 6, endHour = 24, hourHeight = 40, showNames = false, now, onBlockClick, onWorkerClick, onWorkerDrop, className,
 }: ScheduleCalendarProps) {
   const hours = useMemo(() => Array.from({ length: endHour - startHour }, (_, i) => startHour + i), [startHour, endHour])
   const bodyHeight = (endHour - startHour) * hourHeight
@@ -150,6 +164,8 @@ export function ScheduleCalendar({
                 showName={showNames}
                 onClick={onBlockClick ? () => onBlockClick(di, bi) : undefined}
                 onWorkerClick={onWorkerClick ? (wi) => onWorkerClick(di, bi, wi) : undefined}
+                onWorkerDrop={onWorkerDrop ? (from, wi) => onWorkerDrop(from, { day: di, block: bi, worker: wi }) : undefined}
+                at={{ day: di, block: bi }}
               />
             ))}
           </div>
@@ -161,15 +177,22 @@ export function ScheduleCalendar({
 
 interface TemplateBlockProps {
   block: CalendarBlock
-  top: number
-  height: number
+  /** Pixel position on the hour axis; omit both for the stacked (phone) layout. */
+  top?: number
+  height?: number
   showName: boolean
   onClick?: () => void
   onWorkerClick?: (workerIndex: number) => void
+  /** Drag-to-assign: a person from `from` was dropped on this block's open spot `workerIndex`. */
+  onWorkerDrop?: (from: WorkerRef, workerIndex: number) => void
+  /** This block's day/block index, so a dragged person knows where it came from. */
+  at?: { day: number; block: number }
 }
 
 /** One shift template's outline for one day. */
-export function TemplateBlock({ block, top, height, showName, onClick, onWorkerClick }: TemplateBlockProps) {
+export function TemplateBlock({ block, top, height, showName, onClick, onWorkerClick, onWorkerDrop, at }: TemplateBlockProps) {
+  const [dropTarget, setDropTarget] = useState<number | null>(null)
+  const stacked = top === undefined
   const { template: t, workers } = block
   const open = workers.filter((w) => w.state === 'open').length
   const total = workers.filter((w) => w.state !== 'callout').length
@@ -182,12 +205,13 @@ export function TemplateBlock({ block, top, height, showName, onClick, onWorkerC
       aria-label={`${t.name}, ${range}, ${total - open} of ${total} filled`}
       onClick={onClick}
       className={cn(
-        'group absolute inset-x-1 z-[1] flex flex-col gap-[5px] rounded-md border-[1.5px] bg-surface p-1.5 outline-none',
+        'group flex flex-col gap-[5px] rounded-md border-[1.5px] bg-surface p-1.5 outline-none',
+        stacked ? 'relative' : 'absolute inset-x-1 z-[1]',
         'hover:z-10 hover:border-primary hover:shadow-md focus-visible:z-10 focus-visible:border-primary focus-visible:shadow-md',
         open ? 'border-warning' : 'border-border-strong',
         onClick && 'cursor-pointer',
       )}
-      style={{ top, height }}
+      style={stacked ? undefined : { top, height }}
     >
       <div className="flex flex-col gap-px border-b border-border px-0.5 pb-[5px]">
         {showName && <span className="truncate text-[12px] font-semibold leading-[15px] text-ink">{t.name}</span>}
@@ -197,12 +221,36 @@ export function TemplateBlock({ block, top, height, showName, onClick, onWorkerC
       {workers.map((w, wi) => {
         const st = w.state ?? 'assigned'
         const Tag = onWorkerClick ? 'button' : 'div'
+        const canDrag = !!onWorkerDrop && !!at && (st === 'assigned' || st === 'cover' || st === 'proposed')
+        const canDrop = !!onWorkerDrop && st === 'open'
         return (
           <Tag
             key={w.id ?? wi}
             type={onWorkerClick ? 'button' : undefined}
             onClick={onWorkerClick ? (e: MouseEvent) => { e.stopPropagation(); onWorkerClick(wi) } : undefined}
-            className={cn('flex min-w-0 flex-col gap-px rounded-[5px] border px-1.5 py-1 text-left', workerBox[st])}
+            draggable={canDrag || undefined}
+            onDragStart={canDrag ? (e: DragEvent) => {
+              e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ day: at!.day, block: at!.block, worker: wi }))
+              e.dataTransfer.effectAllowed = 'copy'
+            } : undefined}
+            onDragOver={canDrop ? (e: DragEvent) => {
+              if (!e.dataTransfer.types.includes(DRAG_TYPE)) return
+              e.preventDefault()
+              setDropTarget(wi)
+            } : undefined}
+            onDragLeave={canDrop ? () => setDropTarget(null) : undefined}
+            onDrop={canDrop ? (e: DragEvent) => {
+              e.preventDefault()
+              setDropTarget(null)
+              const raw = e.dataTransfer.getData(DRAG_TYPE)
+              if (raw) onWorkerDrop!(JSON.parse(raw) as WorkerRef, wi)
+            } : undefined}
+            className={cn(
+              'flex min-w-0 flex-col gap-px rounded-[5px] border px-1.5 py-1 text-left',
+              workerBox[st],
+              canDrag && 'cursor-grab active:cursor-grabbing',
+              dropTarget === wi && 'ring-2 ring-primary',
+            )}
             style={{ ['--role' as string]: roleColor(w.roleColor) } as CSSProperties}
           >
             <span className="flex items-center gap-[5px] truncate text-[11px] font-semibold leading-[14px] text-ink-muted">
@@ -221,6 +269,42 @@ export function TemplateBlock({ block, top, height, showName, onClick, onWorkerC
         {t.name}
         <small className="mt-0.5 block text-[11px] font-normal leading-[14px] opacity-80">{formatRange(t.start, t.end, true)} · from Shift templates</small>
       </span>
+    </div>
+  )
+}
+
+export interface ScheduleDayStackProps {
+  day: CalendarDay
+  /** Index of `day` in the week, passed back to the callbacks. */
+  dayIndex: number
+  showNames?: boolean
+  onBlockClick?: (dayIndex: number, blockIndex: number) => void
+  onWorkerClick?: (dayIndex: number, blockIndex: number, workerIndex: number) => void
+  onWorkerDrop?: (from: WorkerRef, to: WorkerRef) => void
+  className?: string
+}
+
+/**
+ * Phones (under 768px): one day's outlines stacked at full width, no hour axis.
+ * Pair it with a day picker; each block is the same TemplateBlock the week view uses.
+ */
+export function ScheduleDayStack({ day, dayIndex, showNames = true, onBlockClick, onWorkerClick, onWorkerDrop, className }: ScheduleDayStackProps) {
+  if (!day.blocks.length) {
+    return <p className={cn('m-0 rounded-lg border border-dashed border-border-strong p-4 text-center text-body text-ink-muted', className)}>No shifts on {day.label} {day.date}.</p>
+  }
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      {day.blocks.map((b, bi) => (
+        <TemplateBlock
+          key={b.template.id ?? `${b.template.name}${bi}`}
+          block={b}
+          showName={showNames}
+          onClick={onBlockClick ? () => onBlockClick(dayIndex, bi) : undefined}
+          onWorkerClick={onWorkerClick ? (wi) => onWorkerClick(dayIndex, bi, wi) : undefined}
+          onWorkerDrop={onWorkerDrop ? (from, wi) => onWorkerDrop(from, { day: dayIndex, block: bi, worker: wi }) : undefined}
+          at={{ day: dayIndex, block: bi }}
+        />
+      ))}
     </div>
   )
 }

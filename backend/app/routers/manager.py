@@ -4,7 +4,6 @@ Suggestions use the same eligibility check as the scheduler (services/scheduling
 "Dev Rao can cover it with no overtime" is computed, not invented.
 """
 
-from collections import Counter
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -20,74 +19,12 @@ from app.services import labour_rules as lr
 from app.services.audit_service import log_action
 from app.services.notification_service import create_notification
 from app.services.phrasing import date_span, first_name, short_day, time_range
-from app.services.scheduling import Context, State, build_context, check_eligibility
+from app.services.cover import best_cover, monday, qualified_count, reasons_text, unfilled_sentence, week_state
 from app.services.swap_eligibility import auto_approve_blocker, eligible_takers, why_not
 
 router = APIRouter()
 
 MAX_OPEN_ITEMS = 5
-
-
-def _monday(d: date) -> date:
-    return d - timedelta(days=d.weekday())
-
-
-def _week_state(db: Session, org_id: str, week_start: date, exclude_shift_ids=()) -> Tuple[Context, State]:
-    ctx = build_context(db, org_id, week_start, {"allow_same_day_double": False})
-    state = State()
-    for s in db.query(Shift).filter(
-        Shift.organization_id == org_id,
-        Shift.date >= week_start,
-        Shift.date <= week_start + timedelta(days=6),
-        Shift.assigned_to.isnot(None),
-        Shift.status.in_(["assigned", "completed"]),
-    ):
-        if s.id not in exclude_shift_ids:
-            state.add(s, s.assigned_to)
-    return ctx, state
-
-
-def _best_cover(shift: Shift, ctx: Context, state: State, exclude: set) -> Tuple[Optional[User], Counter, bool]:
-    """Who should take *shift*: eligible, preferring no overtime, then the fewest hours this week.
-
-    Returns (worker or None, Counter of reasons others can't, whether the pick stays under overtime).
-    """
-    ot_line = float(ctx.rules.get("overtime_threshold_hours") or 44)
-    hrs = lr.shift_hours(shift)
-    reasons: Counter = Counter()
-    options = []
-    for w in ctx.workers.values():
-        if w.id in exclude or shift.worker_type_id not in ctx.worker_types.get(w.id, set()):
-            continue
-        why = check_eligibility(w, shift, ctx, state)
-        if why:
-            reasons[why] += 1
-            continue
-        after = state.hours.get(w.id, 0.0) + hrs
-        options.append((after > ot_line, state.hours.get(w.id, 0.0), w.first_name, w))
-    if not options:
-        return None, reasons, False
-    options.sort(key=lambda o: o[:3])
-    over, _, _, best = options[0]
-    return best, reasons, not over
-
-
-_PLURAL = (("has ", "have "), ("doesn't ", "don't "), ("is ", "are "), ("isn't ", "aren't "), ("would go over their", "would go over their"))
-
-
-def _agree(n: int, why: str) -> str:
-    """'2 already have a shift that day' (the scheduler's reasons are written for one person)."""
-    if n == 1:
-        return why
-    for one, many in _PLURAL:
-        for prefix in ("", "already "):
-            if why.startswith(prefix + one):
-                return prefix + many + why[len(prefix + one):]
-    return why
-
-
-def _reasons_text(reasons: Counter) -> str:
-    return "; ".join(f"{n} {_agree(n, why)}" for why, n in reasons.most_common(3))
 
 
 def _shift_line(shift: Shift, role: str) -> str:
@@ -108,7 +45,7 @@ def decisions(
     Item: {id, kind, title, body, person?, when, suggestion: {label, action, payload} | null, alternatives: [...]}
     """
     org_id = current_user.organization_id
-    week = _monday(week_start or date.today())
+    week = monday(week_start or date.today())
     today = date.today()
     roles = {wt.id: wt.name for wt in db.query(WorkerType).filter(WorkerType.organization_id == org_id)}
     org = db.query(Organization).filter(Organization.id == org_id).first()
@@ -133,13 +70,13 @@ def decisions(
         title = f"{name} asks for {date_span(req.start_date, req.end_date)} off"
         reassign, uncovered, covers = [], [], []
         if affected:
-            ctx, state = _week_state(db, org_id, _monday(affected[0].date), exclude_shift_ids={s.id for s in affected})
+            ctx, state = week_state(db, org_id, monday(affected[0].date), exclude_shift_ids={s.id for s in affected})
             for s in affected:
-                if _monday(s.date) != ctx.week_start:  # spans into another week
-                    ctx, state = _week_state(db, org_id, _monday(s.date), exclude_shift_ids={x.id for x in affected})
+                if monday(s.date) != ctx.week_start:  # spans into another week
+                    ctx, state = week_state(db, org_id, monday(s.date), exclude_shift_ids={x.id for x in affected})
                 # The requester is off, so they can't cover their own shifts.
                 ctx.time_off.setdefault(req.worker_id, set()).add(s.date)
-                cover, reasons, no_ot = _best_cover(s, ctx, state, exclude={req.worker_id})
+                cover, reasons, no_ot = best_cover(s, ctx, state, exclude={req.worker_id})
                 if cover:
                     state.add(s, cover.id)
                     reassign.append({"shift_id": s.id, "worker_id": cover.id})
@@ -165,7 +102,7 @@ def decisions(
                     parts.append(f"{c.full_name} can cover {short_day(s.date)}.")
                 for s, reasons in uncovered:
                     where = "it" if len(affected) == 1 else short_day(s.date)
-                    parts.append(f"Nobody else can cover {where}: {_reasons_text(reasons) or 'no one else has the role'}.")
+                    parts.append(f"Nobody else can cover {where}: {reasons_text(reasons) or 'no one else has the role'}.")
             body = " ".join(parts)
             if covers:
                 label = (f"Approve and give shift to {first_name(covers[0][1])}" if len(affected) == 1
@@ -193,22 +130,20 @@ def decisions(
         ).order_by(Shift.date, Shift.start_time).all()
     )
     if open_shifts:
-        ctx, state = _week_state(db, org_id, week)
+        ctx, state = week_state(db, org_id, week)
         for s in open_shifts[:MAX_OPEN_ITEMS]:
             role = roles.get(s.worker_type_id, "Shift")
-            cover, reasons, no_ot = _best_cover(s, ctx, state, exclude=set())
+            cover, reasons, no_ot = best_cover(s, ctx, state, exclude=set())
             title = f"{short_day(s.date)} {time_range(s.start_time, s.end_time)} {role} is still open"
             post = {"label": "Post to everyone eligible", "action": "post_open_shift", "payload": {"shift_id": s.id}}
             if cover:
-                others = f"{sum(reasons.values())} other {role} staff can't: {_reasons_text(reasons)}. " if reasons else ""
+                others = f"{sum(reasons.values())} other {role} staff can't: {reasons_text(reasons)}. " if reasons else ""
                 body = f"{others}{cover.full_name} is free then{', with no overtime' if no_ot else ''}."
                 suggestion = {"label": f"Offer to {first_name(cover)}", "action": "assign_shift",
                               "payload": {"shift_id": s.id, "worker_id": cover.id}}
                 alternatives = [post] if not s.is_open_for_pickup else []
             else:
-                qualified = sum(1 for w in ctx.workers.values() if s.worker_type_id in ctx.worker_types.get(w.id, set()))
-                body = (f"All {qualified} {role} staff are unavailable: {_reasons_text(reasons)}." if qualified
-                        else f"No one on the team has the {role} role.")
+                body = unfilled_sentence(role, qualified_count(s, ctx), reasons)
                 if s.is_open_for_pickup:
                     body += " It's posted for pickup."
                 suggestion = None if s.is_open_for_pickup else post
@@ -350,15 +285,33 @@ def offer_open_shift(
     current_user: User = Depends(require_manager),
     db: Session = Depends(get_db),
 ):
-    """Give an open shift to the suggested person, re-checking every rule first."""
-    s = _open_shift(db, current_user.organization_id, shift_id)
-    taker = db.query(User).filter(User.id == payload.worker_id, User.organization_id == current_user.organization_id).first()
+    """Give an open spot to someone, re-checking every rule first.
+
+    If the shift already has someone (a multi-person shift like "2 × Grill"), the person fills one more
+    position as a new row, the same way POST /shifts/{id}/add-person does.
+    """
+    org_id = current_user.organization_id
+    s = db.query(Shift).filter(Shift.id == shift_id, Shift.organization_id == org_id).first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Shift not found")
+    taker = db.query(User).filter(User.id == payload.worker_id, User.organization_id == org_id).first()
     if not taker:
         raise HTTPException(status_code=404, detail="Person not found")
+    if taker.id == s.assigned_to:
+        raise HTTPException(status_code=409, detail=f"{taker.full_name} is already on this shift.")
     reason = why_not(db, s, taker, voluntary=False)
     if reason:
-        raise HTTPException(status_code=409, detail=f"{taker.full_name} can't take it any more: {reason}.")
-    s.assigned_to, s.status, s.is_open_for_pickup = taker.id, "assigned", False
+        raise HTTPException(status_code=409, detail=f"{taker.full_name} can't take it: {reason}.")
+    if s.assigned_to:
+        s = Shift(
+            organization_id=s.organization_id, worker_type_id=s.worker_type_id, schedule_id=s.schedule_id,
+            template_id=s.template_id, title=s.title, date=s.date, start_time=s.start_time, end_time=s.end_time,
+            location=s.location, notes=s.notes, required_count=1, status="assigned", assigned_to=taker.id,
+        )
+        db.add(s)
+        db.flush()
+    else:
+        s.assigned_to, s.status, s.is_open_for_pickup = taker.id, "assigned", False
     create_notification(db, user_id=taker.id, title="You've been given a shift",
                         message=f"{s.title} on {short_day(s.date)}, {time_range(s.start_time, s.end_time)}.",
                         notif_type="shift_assigned", meta={"shift_id": s.id})

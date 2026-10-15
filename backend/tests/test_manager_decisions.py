@@ -89,6 +89,20 @@ def test_offer_rechecks_rules(client, make, db):
     assert r.status_code == 409 and "already has a shift that day" in r.json()["detail"]
 
 
+def test_offer_on_a_filled_shift_adds_a_position(client, make, db):
+    org, grill, mgr, priya, dev = _team(client, make, db)
+    sat = _shift(db, org, grill, 5, who=priya.id)
+    sat.required_count = 2
+    db.commit()
+    r = client.post(f"/api/manager/decisions/open-shift/{sat.id}/assign", json={"worker_id": dev.id}, headers=auth(mgr))
+    assert r.status_code == 200
+    db.expire_all()
+    rows = db.query(Shift).filter(Shift.date == sat.date).all()
+    assert sorted(s.assigned_to for s in rows) == sorted([priya.id, dev.id])
+    again = client.post(f"/api/manager/decisions/open-shift/{sat.id}/assign", json={"worker_id": priya.id}, headers=auth(mgr))
+    assert again.status_code == 409
+
+
 def test_post_open_shift_notifies_only_eligible(client, make, db):
     org, grill, mgr, priya, dev = _team(client, make, db)
     fri = _shift(db, org, grill, 4)
@@ -133,5 +147,21 @@ def test_audit_summary_uses_first_name(client, make, db):
 
 def test_reasons_agree_with_the_count():
     from collections import Counter
-    from app.routers.manager import _reasons_text
+    from app.services.cover import reasons_text as _reasons_text
     assert _reasons_text(Counter({"already has a shift that day": 2, "doesn't have this role": 1})) == "2 already have a shift that day; 1 doesn't have this role"
+
+
+def test_open_shift_reasons_for_the_schedule(client, make, db):
+    org, grill, mgr, priya, dev = _team(client, make, db)
+    tmpl = make.template(org, "Close", 4, time(20), time(0), [(grill, 1)])
+    _shift(db, org, grill, 4, who=priya.id, start=9, end=14)
+    fri = _shift(db, org, grill, 4, start=20, end=0)
+    fri.template_id = tmpl.id
+    db.commit()
+    r = client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(mgr))
+    assert r.status_code == 200
+    [row] = r.json()
+    assert row["title"] == "Fri Close · Grill · 8 PM – 12 AM"
+    assert row["suggestion"]["label"] == "Offer to Dev" and row["suggestion"]["worker_id"] == dev.id
+    assert "1 other Grill staff can't: 1 already has a shift that day" in row["reason"]
+    assert client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(priya)).status_code == 403

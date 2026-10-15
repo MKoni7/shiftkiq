@@ -25,6 +25,7 @@ from app.schemas.shift import (
 from app.services.audit_service import log_action
 from app.services.org_guard import ensure_in_org
 from app.services import template_rules as tr
+from app.services import cover
 
 router = APIRouter()
 
@@ -292,6 +293,56 @@ def list_open_shifts(
         .all()
     )
     return [_enrich_shift(s) for s in shifts]
+
+
+@router.get("/open/reasons")
+def open_shift_reasons(
+    week_start: date,
+    current_user: User = Depends(require_manager),
+    db: Session = Depends(get_db),
+):
+    """Why each open spot this week is open, and the best person to offer it to.
+
+    For weeks the algorithm didn't just build (its result carries unfilled_reason itself). Runs the
+    scheduler's eligibility check per open shift. Titles read "Sat Close · Grill · 8 PM – 12 AM".
+    """
+    week = cover.monday(week_start)
+    org_id = current_user.organization_id
+    shifts = (
+        db.query(Shift).filter(
+            Shift.organization_id == org_id, Shift.status == "open", Shift.assigned_to.is_(None),
+            Shift.date >= week, Shift.date <= week + timedelta(days=6),
+        ).order_by(Shift.date, Shift.start_time).all()
+    )
+    if not shifts:
+        return []
+    names = {t.id: t.name for t in db.query(ShiftTemplate).filter(ShiftTemplate.organization_id == org_id)}
+    ctx, state = cover.week_state(db, org_id, week)
+    out = []
+    for s in shifts:
+        role = s.worker_type_rel.name if s.worker_type_rel else "Shift"
+        block = names.get(s.template_id) or s.title
+        hours = f"{tr.format_hour(tr.parse_time(s.start_time))} – {tr.format_hour(tr.parse_time(s.end_time, is_end=True))}"
+        who, reasons, no_ot = cover.best_cover(s, ctx, state, exclude=set())
+        if who:
+            others = f"{sum(reasons.values())} other {role} staff can't: {cover.reasons_text(reasons)}. " if reasons else ""
+            reason = f"{others}{who.full_name} is free then{', with no overtime' if no_ot else ''}."
+            suggestion = {"label": f"Offer to {who.first_name}", "worker_id": who.id,
+                          "note": "No overtime" if no_ot else "Goes into overtime"}
+        else:
+            reason = cover.unfilled_sentence(role, cover.qualified_count(s, ctx), reasons)
+            suggestion = None
+        out.append({
+            "shift_id": s.id,
+            "date": str(s.date),
+            "title": f"{s.date.strftime('%a')} {block} · {role} · {hours}",
+            "role": role,
+            "role_color": s.worker_type_rel.color if s.worker_type_rel else None,
+            "is_open_for_pickup": bool(s.is_open_for_pickup),
+            "reason": reason,
+            "suggestion": suggestion,
+        })
+    return out
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)

@@ -6,6 +6,9 @@ export const shiftsApi = {
     api.get<Shift[]>('/shifts/', { params }).then((r) => r.data),
 
   listOpen: () => api.get<Shift[]>('/shifts/open').then((r) => r.data),
+  /** Why each open spot this week is open, and who to offer it to (managers). */
+  openReasons: (week_start: string) =>
+    api.get<OpenSpotReason[]>('/shifts/open/reasons', { params: { week_start } }).then((r) => r.data),
 
   create: (payload: Partial<Shift>) =>
     api.post<Shift>('/shifts/', payload).then((r) => r.data),
@@ -51,4 +54,16 @@ export const shiftsApi = {
   updateTemplate: (id: string, payload: Partial<ShiftTemplate>) =>
     api.put(`/shifts/templates/${id}`, payload).then((r) => r.data),
   deleteTemplate: (id: string) => api.delete(`/shifts/templates/${id}`),
+}
+
+export interface OpenSpotReason {
+  shift_id: string
+  date: string
+  /** "Sat Close · Grill · 8 PM – 12 AM" */
+  title: string
+  role: string
+  role_color: string | null
+  is_open_for_pickup: boolean
+  reason: string
+  suggestion: { label: string; worker_id: string; note: string } | null
 }

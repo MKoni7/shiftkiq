@@ -10,10 +10,17 @@ import { showToast } from '../../lib/toast'
  * `compact`: a one-line bar until there's a preview (schedule screen); the dashboard shows the full panel.
  * After applying, a Toast offers Undo.
  */
-export default function AssistantPanel({ weekStart, compact = true, className }: { weekStart: string; compact?: boolean; className?: string }) {
+export default function AssistantPanel({ weekStart, compact = true, onPreview, className }: {
+  weekStart: string
+  compact?: boolean
+  /** The current preview (or null), so the schedule can show those changes as proposed. */
+  onPreview?: (preview: AssistantPreview | null) => void
+  className?: string
+}) {
   const qc = useQueryClient()
   const [text, setText] = useState('')
-  const [preview, setPreview] = useState<AssistantPreview | null>(null)
+  const [preview, setPreviewState] = useState<AssistantPreview | null>(null)
+  const setPreview = (p: AssistantPreview | null) => { setPreviewState(p); onPreview?.(p) }
   const [error, setError] = useState<string | null>(null)
   const { data: status } = useQuery({ queryKey: ['assistant-status'], queryFn: assistantApi.status })
 
