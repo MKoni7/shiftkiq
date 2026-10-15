@@ -9,7 +9,7 @@ import { adminApi, type AdminSearchUser } from '../../api/admin'
 import { useAuthStore } from '../../store/authStore'
 import { useNavigate } from 'react-router-dom'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
+import { Modal } from '../../ui'
 
 const ROLE_BADGES: Record<string, string> = {
   owner: 'bg-amber-100 text-amber-700',
@@ -209,7 +209,7 @@ export default function UserSearch() {
       )}
 
       {/* Reset Password Modal */}
-      <Modal isOpen={!!resetTarget} onClose={() => { setResetTarget(null); setNewPassword('') }} title={`Reset Password — ${resetTarget?.full_name}`}>
+      <Modal open={!!resetTarget} onClose={() => { setResetTarget(null); setNewPassword('') }} title={`Reset Password — ${resetTarget?.full_name}`}>
         <form
           onSubmit={(e) => {
             e.preventDefault()

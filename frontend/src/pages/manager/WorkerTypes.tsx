@@ -3,10 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, Tag } from 'lucide-react'
 import { workerTypesApi } from '../../api/workerTypes'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import type { WorkerType } from '../../types'
+import { Modal } from '../../ui'
 
 interface WTForm {
   name: string
@@ -146,7 +146,7 @@ export default function WorkerTypes() {
       </div>
 
       {/* Edit modal — only for updating details */}
-      <Modal isOpen={!!editing} onClose={() => setEditing(null)} title="Edit Worker Type">
+      <Modal open={!!editing} onClose={() => setEditing(null)} title="Edit Worker Type">
         <form
           onSubmit={handleSubmit((d) => editing && updateMut.mutate({ id: editing.id, d }))}
           className="space-y-3"

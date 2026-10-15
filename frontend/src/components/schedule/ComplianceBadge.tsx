@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
 import { rulesApi } from '../../api/schedule'
-import Modal from '../common/Modal'
+import { Modal } from '../../ui'
 
 /** "Ontario rules ✓" badge for the week; click for details. */
 export default function ComplianceBadge({ weekStart }: { weekStart: string }) {
@@ -28,7 +28,7 @@ export default function ComplianceBadge({ weekStart }: { weekStart: string }) {
         {issues ? `${issues} rule issue${issues === 1 ? '' : 's'}` : 'Labour rules OK'}
         {!issues && notes > 0 && <span className="text-amber-600">· {notes} note{notes === 1 ? '' : 's'}</span>}
       </button>
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="Ontario labour rules — this week" size="lg">
+      <Modal open={open} onClose={() => setOpen(false)} title="Ontario labour rules — this week" size="lg">
         <div className="space-y-4 text-sm">
           {issues === 0 && notes === 0 && <p className="text-green-700">Everything assigned this week follows the rules.</p>}
           {issues > 0 && (

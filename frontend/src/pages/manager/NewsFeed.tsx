@@ -6,6 +6,7 @@ import { newsApi, NewsPost, NewsComment } from '../../api/news'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useAuthStore } from '../../store/authStore'
 import toast from 'react-hot-toast'
+import { useConfirm } from '../../components/common/ConfirmDialog'
 
 function CommentSection({ post }: { post: NewsPost }) {
   const qc = useQueryClient()
@@ -106,6 +107,7 @@ function CommentSection({ post }: { post: NewsPost }) {
 }
 
 export default function ManagerNewsFeed() {
+  const [askConfirm, confirmDialog] = useConfirm()
   const qc = useQueryClient()
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<NewsPost | null>(null)
@@ -190,6 +192,7 @@ export default function ManagerNewsFeed() {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="page-title">News Feed</h1>
@@ -305,7 +308,7 @@ export default function ManagerNewsFeed() {
                     <Edit3 size={15} />
                   </button>
                   <button
-                    onClick={() => { if (confirm('Delete this post?')) deleteMut.mutate(post.id) }}
+                    onClick={() => askConfirm({ title: 'Delete this post?', body: 'The post and its comments are removed for everyone.', confirmLabel: 'Delete post' }, () => deleteMut.mutate(post.id))}
                     className="p-1.5 rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50"
                   >
                     <Trash2 size={15} />

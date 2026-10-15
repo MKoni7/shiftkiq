@@ -8,7 +8,7 @@ import type { AvailabilityPeriod, Impact, PeriodInput } from '../../api/availabi
 import { errorMessage } from '../../api/schedule'
 import { DAY_NAMES } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
+import { Modal } from '../../ui'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => `${i.toString().padStart(2, '0')}:00`).concat(['23:59'])
 const NAME_PRESETS = ['Fall term', 'Winter term', 'Summer', 'Exam season', 'Ongoing']
@@ -261,7 +261,7 @@ export default function AvailabilityPage() {
       </section>
 
       {/* Editor */}
-      <Modal isOpen={editing !== null} onClose={() => setEditing(null)} size="lg" title={editing === 'new' ? 'Add availability' : 'Edit availability'}>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} size="lg" title={editing === 'new' ? 'Add availability' : 'Edit availability'}>
         <div className="space-y-4">
           <div>
             <label className="label">Name</label>

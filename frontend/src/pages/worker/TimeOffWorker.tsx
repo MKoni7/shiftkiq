@@ -4,10 +4,9 @@ import { format } from 'date-fns'
 import { PlusCircle } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { getApiError } from '../../lib/utils'
-import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
-import { StatusBadge } from '../../ui'
+import { Modal, StatusBadge } from '../../ui'
 
 export default function TimeOffWorker() {
   const qc = useQueryClient()
@@ -121,7 +120,7 @@ export default function TimeOffWorker() {
       </div>
 
       {/* Request modal */}
-      <Modal isOpen={showForm} onClose={() => setShowForm(false)} title="Request Time Off">
+      <Modal open={showForm} onClose={() => setShowForm(false)} title="Request Time Off">
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

@@ -5,14 +5,13 @@ import { shiftsApi } from '../../api/shifts'
 import { workerTypesApi } from '../../api/workerTypes'
 import { rolesApi } from '../../api/roles'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { DAY_NAMES, getApiError, TIME_OPTIONS, formatTimeOption } from '../../lib/utils'
 import { coverageGaps, templateOverlap } from '../../lib/templateOverlap'
 import { rulesApi } from '../../api/schedule'
 import StoreHoursCard from '../../components/schedule/StoreHoursCard'
-import { Callout } from '../../ui'
+import { Callout, Modal } from '../../ui'
 import type { WorkerType, ShiftTemplate, CustomRole } from '../../types'
 
 interface TmplForm {
@@ -463,7 +462,7 @@ export default function ShiftTemplates() {
       })}
 
       {/* Create Modal */}
-      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="New Shift Template">
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="New Shift Template">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
           <div>
             <label className="label">Template name</label>
@@ -534,7 +533,7 @@ export default function ShiftTemplates() {
       </Modal>
 
       {/* Edit Modal */}
-      <Modal isOpen={!!editingTemplate} onClose={() => setEditingTemplate(null)} title="Edit Shift Template">
+      <Modal open={!!editingTemplate} onClose={() => setEditingTemplate(null)} title="Edit Shift Template">
         <form onSubmit={handleEditSubmit(onEditSubmit)} className="space-y-3">
           <div>
             <label className="label">Template name</label>

@@ -3,12 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, PlusCircle, UserX, UserCheck, Eye, CreditCard, Gift, XCircle, KeyRound } from 'lucide-react'
 import { adminApi, type AdminOrgUser } from '../../api/admin'
-import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { getApiError } from '../../lib/utils'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
+import { Modal } from '../../ui'
+import { useConfirm } from '../../components/common/ConfirmDialog'
 
 interface UserForm {
   email: string
@@ -22,6 +23,7 @@ interface UserForm {
 }
 
 export default function OrgDetail() {
+  const [askConfirm, confirmDialog] = useConfirm()
   const { orgId } = useParams<{ orgId: string }>()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -148,10 +150,11 @@ export default function OrgDetail() {
             <button className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg font-medium bg-green-50 text-green-700 hover:bg-green-100" onClick={() => setShowGrant(true)}>
               <Gift size={14} /> Grant Plan
             </button>
+            {confirmDialog}
             {org?.subscription_status && org.subscription_status !== 'canceled' && (
               <button
                 className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg font-medium bg-red-50 text-red-600 hover:bg-red-100"
-                onClick={() => { if (confirm('Revoke this subscription?')) revokeMut.mutate() }}
+                onClick={() => askConfirm({ title: 'Revoke this subscription?', body: 'The organization loses its paid plan immediately.', confirmLabel: 'Revoke subscription' }, () => revokeMut.mutate())}
               >
                 <XCircle size={14} /> Revoke
               </button>
@@ -207,7 +210,7 @@ export default function OrgDetail() {
       </div>
 
       {/* Add User Modal */}
-      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title="Add User to Organization">
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add User to Organization">
         <form onSubmit={handleSubmit((d) => addMut.mutate(d))} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -256,7 +259,7 @@ export default function OrgDetail() {
       </Modal>
 
       {/* Grant Subscription Modal */}
-      <Modal isOpen={showGrant} onClose={() => setShowGrant(false)} title="Grant Subscription">
+      <Modal open={showGrant} onClose={() => setShowGrant(false)} title="Grant Subscription">
         <form onSubmit={grantForm.handleSubmit((d) => grantMut.mutate(d))} className="space-y-4">
           <div>
             <label className="label">Plan</label>
@@ -280,7 +283,7 @@ export default function OrgDetail() {
       </Modal>
 
       {/* Reset Password Modal */}
-      <Modal isOpen={!!resetTarget} onClose={() => { setResetTarget(null); setNewPassword('') }} title={`Reset Password — ${resetTarget?.full_name}`}>
+      <Modal open={!!resetTarget} onClose={() => { setResetTarget(null); setNewPassword('') }} title={`Reset Password — ${resetTarget?.full_name}`}>
         <form onSubmit={(e) => { e.preventDefault(); if (resetTarget && newPassword.length >= 6) resetPwMut.mutate({ userId: resetTarget.id, password: newPassword }) }} className="space-y-4">
           <div>
             <label className="label">New Password</label>

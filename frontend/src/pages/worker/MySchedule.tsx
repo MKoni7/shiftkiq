@@ -5,9 +5,8 @@ import { ChevronLeft, ChevronRight, ClipboardEdit } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, formatTime, DAY_SHORT } from '../../lib/utils'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
-import { StatusBadge } from '../../ui'
+import { Modal, StatusBadge } from '../../ui'
 
 export default function MySchedule() {
   const { user } = useAuthStore()
@@ -193,7 +192,7 @@ export default function MySchedule() {
 
       {/* Handover modal */}
       <Modal
-        isOpen={!!handoverShift}
+        open={!!handoverShift}
         onClose={() => setHandoverShift(null)}
         title="Handover Notes"
       >

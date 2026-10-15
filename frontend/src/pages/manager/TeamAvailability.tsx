@@ -5,8 +5,8 @@ import { format, addDays } from 'date-fns'
 import { availabilityApi } from '../../api/availability'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, DAY_NAMES } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
+import { Modal } from '../../ui'
 
 interface AvailSlot {
   id: string
@@ -348,7 +348,7 @@ export default function TeamAvailability() {
 
       {/* Edit Availability Modal */}
       <Modal
-        isOpen={!!editWorker}
+        open={!!editWorker}
         onClose={() => setEditWorker(null)}
         title={`Edit Availability — ${editWorker?.name ?? ''}`}
         size="lg"

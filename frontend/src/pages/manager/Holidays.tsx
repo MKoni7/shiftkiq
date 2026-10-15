@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { Plus, Pencil, Trash2, CalendarHeart, RefreshCw, Globe, Download, Check } from 'lucide-react'
 import { holidaysApi } from '../../api/holidays'
 import type { Holiday, CountryInfo, CountryHolidayPreview } from '../../api/holidays'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
+import { Modal } from '../../ui'
 
 export default function Holidays() {
   const qc = useQueryClient()
@@ -153,7 +153,7 @@ export default function Holidays() {
       )}
 
       {/* Add/Edit modal */}
-      <Modal isOpen={showForm} onClose={closeForm} title={editing ? 'Edit Holiday' : 'Add Holiday'}>
+      <Modal open={showForm} onClose={closeForm} title={editing ? 'Edit Holiday' : 'Add Holiday'}>
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <label className="label">Name</label>
@@ -274,7 +274,7 @@ function CountryImportModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="Import Holidays by Country">
+    <Modal open={isOpen} onClose={handleClose} title="Import Holidays by Country">
       <div className="space-y-4">
         <p className="text-sm text-slate-500">
           Select a country to auto-add its public holidays for {year}. Duplicates will be skipped.

@@ -7,8 +7,8 @@ import { usersApi } from '../../api/users'
 import { useAuthStore } from '../../store/authStore'
 import { useMessageStore } from '../../store/messageStore'
 import type { ConversationItem, MessageItem, User } from '../../types'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
+import { Modal } from '../../ui'
 
 const isManager = (role: string) => ['manager', 'owner', 'admin'].includes(role)
 
@@ -364,7 +364,7 @@ function GroupMembersModal({
   })
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={conversation.is_team_chat ? 'Team Chat Members' : 'Group Members'}>
+    <Modal open={isOpen} onClose={onClose} title={conversation.is_team_chat ? 'Team Chat Members' : 'Group Members'}>
       <div className="space-y-4">
         <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
           {conversation.participants.map((p) => (
@@ -544,7 +544,7 @@ function NewConversationModal({
   }
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="New Conversation">
+    <Modal open={isOpen} onClose={onClose} title="New Conversation">
       <div className="space-y-4">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

@@ -12,10 +12,10 @@ import ComplianceBadge from '../../components/schedule/ComplianceBadge'
 import PeopleRoster from '../../components/schedule/PeopleRoster'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import type { WorkerType, AlgorithmResult } from '../../types'
+import { Modal } from '../../ui'
 
 interface ShiftForm {
   title: string
@@ -1011,7 +1011,7 @@ export default function ScheduleBuilder() {
       )}
 
       {/* Delete confirmation modal */}
-      <Modal isOpen={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} title="Delete all shifts">
+      <Modal open={showDeleteConfirm} onClose={() => setShowDeleteConfirm(false)} title="Delete all shifts">
         <p className="text-sm text-slate-600 mb-5">
           This will permanently delete all <strong>{shifts.length} shift{shifts.length !== 1 ? 's' : ''}</strong> for this period. This cannot be undone.
         </p>
@@ -1028,7 +1028,7 @@ export default function ScheduleBuilder() {
       </Modal>
 
       {/* Add shift modal */}
-      <Modal isOpen={showAdd} onClose={() => setShowAdd(false)} title={`Add Shift — ${addDay ? format(addDay, 'EEEE, MMM d') : ''}`}>
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title={`Add Shift — ${addDay ? format(addDay, 'EEEE, MMM d') : ''}`}>
         {/* Quick presets */}
         <div className="flex gap-2 mb-4">
           {PRESETS.map((p) => (
@@ -1093,7 +1093,7 @@ export default function ScheduleBuilder() {
       </Modal>
 
       {/* Holiday action modal */}
-      <Modal isOpen={!!holidayAction} onClose={() => setHolidayAction(null)} title={`Holiday: ${holidayAction?.name ?? ''}`}>
+      <Modal open={!!holidayAction} onClose={() => setHolidayAction(null)} title={`Holiday: ${holidayAction?.name ?? ''}`}>
         {holidayAction && <HolidayActionPanel
           holiday={holidayAction}
           onMarkClosed={() => markClosed.mutate(holidayAction)}

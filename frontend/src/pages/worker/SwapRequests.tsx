@@ -7,10 +7,9 @@ import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, formatTime, getApiError } from '../../lib/utils'
 import { addDays } from 'date-fns'
-import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
-import { StatusBadge } from '../../ui'
+import { Modal, StatusBadge } from '../../ui'
 
 export default function SwapRequests() {
   const { user } = useAuthStore()
@@ -194,7 +193,7 @@ export default function SwapRequests() {
       </div>
 
       {/* New request modal */}
-      <Modal isOpen={showForm} onClose={() => setShowForm(false)} title="New Swap Request">
+      <Modal open={showForm} onClose={() => setShowForm(false)} title="New Swap Request">
         <div className="space-y-4">
           <p className="text-sm text-slate-500">
             Select one of your upcoming shifts to request a swap or release.

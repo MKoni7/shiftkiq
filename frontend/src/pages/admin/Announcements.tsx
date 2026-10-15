@@ -6,7 +6,8 @@ import {
 } from 'lucide-react'
 import { adminApi, type SystemAnnouncement } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
+import { Modal } from '../../ui'
+import { useConfirm } from '../../components/common/ConfirmDialog'
 
 const TYPE_CONFIG: Record<string, { icon: typeof Info; color: string; bg: string }> = {
   info: { icon: Info, color: 'text-blue-600', bg: 'bg-blue-50' },
@@ -123,7 +124,7 @@ export default function Announcements() {
       )}
 
       {/* Create / Edit Modal */}
-      <Modal isOpen={showForm} onClose={resetForm} title={editing ? 'Edit Announcement' : 'New Announcement'}>
+      <Modal open={showForm} onClose={resetForm} title={editing ? 'Edit Announcement' : 'New Announcement'}>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="label">Title</label>
@@ -167,6 +168,7 @@ function AnnouncementCard({
   onToggle: (a: SystemAnnouncement) => void
   onDelete: (id: string) => void
 }) {
+  const [askConfirm, confirmDialog] = useConfirm()
   const cfg = TYPE_CONFIG[ann.type] ?? TYPE_CONFIG.info
   const Icon = cfg.icon
 
@@ -208,8 +210,9 @@ function AnnouncementCard({
           >
             <Pencil size={16} />
           </button>
+          {confirmDialog}
           <button
-            onClick={() => { if (confirm('Delete this announcement?')) onDelete(ann.id) }}
+            onClick={() => askConfirm({ title: 'Delete this announcement?', body: 'People will stop seeing it right away.', confirmLabel: 'Delete announcement' }, () => onDelete(ann.id))}
             className="p-1.5 rounded hover:bg-red-50 text-slate-400 hover:text-red-500"
           >
             <Trash2 size={16} />

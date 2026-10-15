@@ -3,11 +3,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { PlusCircle, Power, ExternalLink, Copy } from 'lucide-react'
 import { adminApi, type AdminOrg } from '../../api/admin'
-import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { getApiError } from '../../lib/utils'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
+import { Modal } from '../../ui'
 
 interface OrgForm {
   name: string
@@ -110,7 +110,7 @@ export default function Organizations() {
       )}
 
       {/* Create Organization Modal */}
-      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="New Organization" size="lg">
+      <Modal open={showCreate} onClose={() => setShowCreate(false)} title="New Organization" size="lg">
         <form onSubmit={handleSubmit((d) => createMut.mutate(d))} className="space-y-5">
           <div>
             <h4 className="text-sm font-semibold text-slate-700 mb-3">Company Details</h4>

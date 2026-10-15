@@ -7,12 +7,11 @@ import { rolesApi } from '../../api/roles'
 import { rulesApi } from '../../api/schedule'
 import { getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
 import type { User, WorkerType } from '../../types'
-import { Badge, RoleDot, StatusBadge } from '../../ui'
+import { Badge, Modal, RoleDot, StatusBadge } from '../../ui'
 
 const ROLE_COLORS = [
   '#6366f1', '#8b5cf6', '#ec4899', '#ef4444',
@@ -273,7 +272,7 @@ export default function Employees() {
 
       {/* Add / Edit modal */}
       <Modal
-        isOpen={showAdd || !!editing}
+        open={showAdd || !!editing}
         onClose={() => { setShowAdd(false); setEditing(null); setShowNewRole(false); setNewRoleName('') }}
         title={editing ? 'Edit Employee' : 'Add Employee'}
       >

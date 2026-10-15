@@ -6,9 +6,9 @@ import { shiftsApi } from '../../api/shifts'
 import { swapApi } from '../../api/swap'
 import { getApiError } from '../../lib/utils'
 import { formatTime } from '../../lib/utils'
-import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
+import { Modal } from '../../ui'
 
 export default function OpenShifts() {
   const qc = useQueryClient()
@@ -98,7 +98,7 @@ export default function OpenShifts() {
       )}
 
       {/* Bid modal */}
-      <Modal isOpen={!!bidShift} onClose={() => setBidShift(null)} title="Place a Bid">
+      <Modal open={!!bidShift} onClose={() => setBidShift(null)} title="Place a Bid">
         <div className="space-y-4">
           <p className="text-sm text-slate-500">
             Bidding lets you express interest. The manager will choose among all bids.
