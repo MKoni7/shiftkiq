@@ -28,7 +28,10 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-overlay p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    // The scroll container and the centring wrapper are separate so a dialog taller than the screen
+    // can still be scrolled to its top (centring inside the scroller would clip it).
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-overlay">
+      <div className="flex min-h-full items-center justify-center p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={panel}
         tabIndex={-1}
@@ -45,6 +48,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
         </div>
         <div className="px-6 pb-5 text-ink-muted">{children}</div>
         {footer && <div className="flex justify-end gap-2 rounded-b-xl border-t border-border bg-surface-subtle px-6 py-4">{footer}</div>}
+      </div>
       </div>
     </div>
   )
