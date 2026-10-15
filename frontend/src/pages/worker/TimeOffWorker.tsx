@@ -4,10 +4,10 @@ import { format } from 'date-fns'
 import { PlusCircle } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { getApiError } from '../../lib/utils'
-import Badge from '../../components/common/Badge'
 import Modal from '../../components/common/Modal'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
+import { StatusBadge } from '../../ui'
 
 export default function TimeOffWorker() {
   const qc = useQueryClient()
@@ -56,7 +56,7 @@ export default function TimeOffWorker() {
                   </p>
                   {r.reason && <p className="text-sm text-slate-500 mt-0.5">{r.reason}</p>}
                 </div>
-                <Badge status={r.status} />
+                <StatusBadge status={r.status} />
               </div>
             ))}
           </div>
@@ -90,7 +90,7 @@ export default function TimeOffWorker() {
                     {format(new Date(r.start_date + 'T00:00:00'), 'MMM d')} – {format(new Date(r.end_date + 'T00:00:00'), 'MMM d, yyyy')}
                   </td>
                   <td className="py-3">{r.reason || <span className="italic text-slate-400">—</span>}</td>
-                  <td className="py-3"><Badge status={r.status} /></td>
+                  <td className="py-3"><StatusBadge status={r.status} /></td>
                   <td className="py-3 text-slate-400">
                     {r.reviewed_at ? format(new Date(r.reviewed_at), 'MMM d') : '—'}
                   </td>
@@ -107,7 +107,7 @@ export default function TimeOffWorker() {
                   <p className="font-medium text-slate-800 text-sm">
                     {format(new Date(r.start_date + 'T00:00:00'), 'MMM d')} – {format(new Date(r.end_date + 'T00:00:00'), 'MMM d')}
                   </p>
-                  <Badge status={r.status} />
+                  <StatusBadge status={r.status} />
                 </div>
                 {r.reason && <p className="text-sm text-slate-500 mt-1">{r.reason}</p>}
                 {r.reviewed_at && (

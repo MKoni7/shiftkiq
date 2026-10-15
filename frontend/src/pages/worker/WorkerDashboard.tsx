@@ -10,9 +10,9 @@ import { useNotificationStore } from '../../store/notificationStore'
 import { getMondayOfWeek, toISODateString, formatTime, getApiError } from '../../lib/utils'
 import StatCard from '../../components/common/StatCard'
 import AnnouncementBanner from '../../components/common/AnnouncementBanner'
-import Badge from '../../components/common/Badge'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import toast from 'react-hot-toast'
+import { StatusBadge } from '../../ui'
 
 export default function WorkerDashboard() {
   const { user } = useAuthStore()
@@ -102,7 +102,7 @@ export default function WorkerDashboard() {
                         <PhoneOff size={13} /> Call Out
                       </button>
                     )}
-                    <Badge status={shift.status} />
+                    <StatusBadge status={shift.status} />
                   </div>
                 </div>
               ))}

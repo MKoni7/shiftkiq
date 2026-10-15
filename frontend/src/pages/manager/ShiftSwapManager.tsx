@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { CheckCircle, XCircle, CheckCheck } from 'lucide-react'
 import { swapApi } from '../../api/swap'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Badge from '../../components/common/Badge'
 import toast from 'react-hot-toast'
+import { StatusBadge } from '../../ui'
 
 export default function ShiftSwapManager() {
   const qc = useQueryClient()
@@ -125,7 +125,7 @@ export default function ShiftSwapManager() {
                   <tr key={r.id}>
                     <td className="px-4 py-3">{r.requester_name}</td>
                     <td className="px-4 py-3 text-slate-600">{r.shift_title} — {r.shift_date}</td>
-                    <td className="px-4 py-3"><Badge status={r.status} /></td>
+                    <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -138,7 +138,7 @@ export default function ShiftSwapManager() {
               <div key={r.id} className="card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium text-slate-800 text-sm">{r.requester_name}</p>
-                  <Badge status={r.status} />
+                  <StatusBadge status={r.status} />
                 </div>
                 <p className="text-sm text-slate-500 mt-1">{r.shift_title}</p>
                 {r.shift_date && <p className="text-xs text-slate-400 mt-0.5">{r.shift_date}</p>}

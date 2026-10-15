@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { CheckCircle, XCircle, Clock, CheckCheck } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Badge from '../../components/common/Badge'
 import toast from 'react-hot-toast'
+import { StatusBadge } from '../../ui'
 
 export default function TimeOffManager() {
   const qc = useQueryClient()
@@ -70,7 +70,7 @@ export default function TimeOffManager() {
               <div className="flex-1">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-slate-900">{req.worker_name}</p>
-                  <Badge status={req.status} />
+                  <StatusBadge status={req.status} />
                 </div>
                 <p className="text-sm text-slate-600 mt-1">
                   <span className="font-medium">{format(new Date(req.start_date), 'MMM d')}</span>
@@ -123,7 +123,7 @@ export default function TimeOffManager() {
                     <td className="px-4 py-3 text-sm text-slate-600">
                       {format(new Date(req.start_date), 'MMM d')} – {format(new Date(req.end_date), 'MMM d')}
                     </td>
-                    <td className="px-4 py-3"><Badge status={req.status} /></td>
+                    <td className="px-4 py-3"><StatusBadge status={req.status} /></td>
                     <td className="px-4 py-3 text-xs text-slate-400">
                       {req.reviewed_at ? format(new Date(req.reviewed_at), 'MMM d') : '—'}
                     </td>
@@ -139,7 +139,7 @@ export default function TimeOffManager() {
               <div key={req.id} className="card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium text-slate-800 text-sm">{req.worker_name}</p>
-                  <Badge status={req.status} />
+                  <StatusBadge status={req.status} />
                 </div>
                 <p className="text-sm text-slate-500 mt-1">
                   {format(new Date(req.start_date), 'MMM d')} – {format(new Date(req.end_date), 'MMM d')}

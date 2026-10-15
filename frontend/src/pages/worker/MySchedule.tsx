@@ -5,9 +5,9 @@ import { ChevronLeft, ChevronRight, ClipboardEdit } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, formatTime, DAY_SHORT } from '../../lib/utils'
-import Badge from '../../components/common/Badge'
 import Modal from '../../components/common/Modal'
 import toast from 'react-hot-toast'
+import { StatusBadge } from '../../ui'
 
 export default function MySchedule() {
   const { user } = useAuthStore()
@@ -161,7 +161,7 @@ export default function MySchedule() {
                       </p>
                       <p className="text-brand-600 truncate">{shift.worker_type_name}</p>
                       <div className="flex items-center justify-between mt-1">
-                        <Badge status={shift.status} />
+                        <StatusBadge status={shift.status} />
                         {shift.status === 'completed' || shift.status === 'assigned' ? (
                           <button
                             onClick={() => setHandoverShift({ id: shift.id, notes: shift.handover_notes ?? '' })}

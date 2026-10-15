@@ -8,12 +8,11 @@ import { rulesApi } from '../../api/schedule'
 import { getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import Modal from '../../components/common/Modal'
-import Badge from '../../components/common/Badge'
-import { ColorDot } from '../../components/common/Badge'
 import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
 import type { User, WorkerType } from '../../types'
+import { Badge, RoleDot, StatusBadge } from '../../ui'
 
 const ROLE_COLORS = [
   '#6366f1', '#8b5cf6', '#ec4899', '#ef4444',
@@ -183,7 +182,7 @@ export default function Employees() {
                         : [{ name: u.worker_type_name!, color: u.worker_type_color ?? '#6366f1' }]
                       ).map((wt: { name: string; color: string }, i: number) => (
                         <span key={i} className="inline-flex items-center gap-1.5 text-xs">
-                          <ColorDot color={wt.color} />
+                          <RoleDot color={wt.color} />
                           {wt.name}
                         </span>
                       ))}
@@ -200,7 +199,7 @@ export default function Employees() {
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  <Badge status={u.is_active ? 'approved' : 'denied'} />
+                  <Badge tone={u.is_active ? 'success' : 'neutral'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-end gap-1">
@@ -232,7 +231,7 @@ export default function Employees() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <p className="font-semibold text-slate-800 truncate">{u.full_name}</p>
-                  <Badge status={u.is_active ? 'approved' : 'denied'} />
+                  <Badge tone={u.is_active ? 'success' : 'neutral'}>{u.is_active ? 'Active' : 'Inactive'}</Badge>
                 </div>
                 <p className="text-sm text-slate-500 truncate mt-0.5">{u.email}</p>
                 {u.phone && <p className="text-sm text-slate-500 mt-0.5">{u.phone}</p>}
@@ -246,7 +245,7 @@ export default function Employees() {
                       : [{ name: u.worker_type_name!, color: u.worker_type_color ?? '#6366f1' }]
                     ).map((wt: { name: string; color: string }, i: number) => (
                       <span key={i} className="inline-flex items-center gap-1.5">
-                        <ColorDot color={wt.color} />
+                        <RoleDot color={wt.color} />
                         {wt.name}
                       </span>
                     ))
@@ -343,7 +342,7 @@ export default function Employees() {
                         }}
                         className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                       />
-                      <ColorDot color={wt.color} />
+                      <RoleDot color={wt.color} />
                       <span>{wt.name}</span>
                     </label>
                   ))

@@ -11,7 +11,7 @@ import AnnouncementBanner from '../../components/common/AnnouncementBanner'
 import { toISODateString, getMondayOfWeek } from '../../lib/utils'
 import StatCard from '../../components/common/StatCard'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import Badge from '../../components/common/Badge'
+import { StatusBadge } from '../../ui'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -157,7 +157,7 @@ export default function ManagerDashboard() {
                       {shift.assigned_worker_name && ` • ${shift.assigned_worker_name}`}
                     </p>
                   </div>
-                  <Badge status={shift.status} />
+                  <StatusBadge status={shift.status} />
                 </div>
               ))
             )}
@@ -186,7 +186,7 @@ export default function ManagerDashboard() {
                       {req.reason && ` — ${req.reason}`}
                     </p>
                   </div>
-                  <Badge status={req.status} />
+                  <StatusBadge status={req.status} />
                 </div>
               ))
             )}
@@ -215,7 +215,7 @@ export default function ManagerDashboard() {
                     {s.called_out_at && ` • ${formatDistanceToNow(new Date(s.called_out_at), { addSuffix: true })}`}
                   </p>
                 </div>
-                <Badge status={s.status} />
+                <StatusBadge status={s.status} />
               </div>
             ))}
           </div>

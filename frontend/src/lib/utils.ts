@@ -28,25 +28,6 @@ export function toISODateString(date: Date): string {
   return format(date, 'yyyy-MM-dd')
 }
 
-export function statusColor(status: string): string {
-  const map: Record<string, string> = {
-    open: 'bg-amber-100 text-amber-700',
-    assigned: 'bg-green-100 text-green-700',
-    completed: 'bg-slate-100 text-slate-600',
-    cancelled: 'bg-red-100 text-red-600',
-    pending: 'bg-amber-100 text-amber-700',
-    pending_approval: 'bg-blue-100 text-blue-700',
-    approved: 'bg-green-100 text-green-700',
-    denied: 'bg-red-100 text-red-600',
-    accepted: 'bg-green-100 text-green-700',
-    rejected: 'bg-red-100 text-red-600',
-    draft: 'bg-slate-100 text-slate-600',
-    published: 'bg-green-100 text-green-700',
-    archived: 'bg-slate-100 text-slate-500',
-  }
-  return map[status] ?? 'bg-slate-100 text-slate-600'
-}
-
 export function cn(...classes: (string | undefined | false | null)[]): string {
   return classes.filter(Boolean).join(' ')
 }
