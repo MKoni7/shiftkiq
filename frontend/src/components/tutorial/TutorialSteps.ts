@@ -63,7 +63,7 @@ export const managerSteps: TutorialStep[] = [
     placement: 'right',
   },
   {
-    target: '[data-tutorial="topbar-notifications"]',
+    target: 'header button[aria-label^="Notifications"]',
     title: 'Notifications',
     content: 'Stay updated with real-time notifications for new requests, schedule changes, and more.',
     placement: 'bottom',
@@ -115,7 +115,7 @@ export const workerSteps: TutorialStep[] = [
     placement: 'right',
   },
   {
-    target: '[data-tutorial="topbar-notifications"]',
+    target: 'header button[aria-label^="Notifications"]',
     title: 'Notifications',
     content: 'Get notified when your schedule is published, shifts are swapped, or time-off is approved.',
     placement: 'bottom',
@@ -148,7 +148,7 @@ export const adminSteps: TutorialStep[] = [
     placement: 'right',
   },
   {
-    target: '[data-tutorial="topbar-notifications"]',
+    target: 'header button[aria-label^="Notifications"]',
     title: 'Notifications',
     content: 'System-wide notifications and alerts appear here.',
     placement: 'bottom',

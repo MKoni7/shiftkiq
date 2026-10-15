@@ -9,6 +9,9 @@ import type { NotificationPreferences } from '../../types'
 import toast from 'react-hot-toast'
 import { SegmentedControl } from '../../ui'
 import { useThemeStore, type ThemePreference } from '../../store/themeStore'
+import { Link } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
+import { workerNav, workerTabs } from '../../components/layout/nav'
 
 interface ProfileForm {
   first_name: string
@@ -61,6 +64,7 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-xl space-y-6">
+      {user?.role === 'worker' && <WorkerMoreLinks />}
       {/* User card */}
       <div className="card p-6 flex items-center gap-4">
         <div className="w-14 h-14 rounded-full bg-brand-600 flex items-center justify-center text-white text-xl font-bold uppercase">
@@ -158,6 +162,24 @@ export default function ProfilePage() {
         </div>
       )}
     </div>
+  )
+}
+
+
+// ── Worker "Me" tab on phones: pages the TabBar doesn't reach ───────────────
+
+function WorkerMoreLinks() {
+  const extra = workerNav.flatMap((g) => g.items).filter((i) => !workerTabs.some((t) => t.href === i.href))
+  return (
+    <nav aria-label="More" className="card divide-y divide-border overflow-hidden lg:hidden">
+      {extra.map(({ href, label, icon: Icon }) => (
+        <Link key={href} to={href} className="flex h-12 items-center gap-3 px-4 text-body font-medium text-ink no-underline hover:bg-surface-subtle">
+          <Icon size={18} className="text-ink-muted" aria-hidden />
+          {label}
+          <ChevronRight size={16} className="ml-auto text-ink-subtle" aria-hidden />
+        </Link>
+      ))}
+    </nav>
   )
 }
 

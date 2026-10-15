@@ -1,20 +1,7 @@
-import { useState } from 'react'
-import { Outlet } from 'react-router-dom'
-import AdminSidebar from './AdminSidebar'
-import TopBar from './TopBar'
+import PortalLayout from './PortalLayout'
+import { adminNav } from './nav'
 
+/** Platform admins: sidebar on desktop, drawer on phones. */
 export default function AdminLayout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-
-  return (
-    <div className="flex min-h-screen bg-slate-50">
-      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-      <div className="flex-1 flex flex-col min-w-0">
-        <TopBar title="Admin Panel" onToggleSidebar={() => setSidebarOpen(true)} />
-        <main className="flex-1 p-4 md:p-6 overflow-y-auto">
-          <Outlet />
-        </main>
-      </div>
-    </div>
-  )
+  return <PortalLayout nav={adminNav} base="/admin" tag="Admin" />
 }

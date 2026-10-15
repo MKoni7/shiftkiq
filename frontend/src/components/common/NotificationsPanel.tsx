@@ -2,6 +2,7 @@ import { Bell, Check, CheckCheck, Trash2, X } from 'lucide-react'
 import { useNotificationStore } from '../../store/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import type { Notification } from '../../types'
+import { Badge, Button } from '../../ui'
 
 function capitalizeWords(str: string): string {
   return str.replace(/\b\w/g, (c) => c.toUpperCase())
@@ -134,88 +135,57 @@ export default function NotificationsPanel({ onClose, onNavigate }: Notification
   return (
     <div
       ref={panelRef}
-      className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-xl shadow-xl border border-slate-200 z-50 overflow-hidden"
+      role="dialog"
+      aria-label="Notifications"
+      className="absolute right-0 top-full z-50 mt-2 w-[min(24rem,calc(100vw-1rem))] overflow-hidden rounded-xl border border-border bg-surface shadow-lg"
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex items-center gap-2">
-          <Bell size={16} className="text-slate-500" />
-          <h2 className="text-sm font-semibold text-slate-800">Notifications</h2>
-          {unreadCount > 0 && (
-            <span className="bg-red-100 text-red-700 text-xs font-medium px-2 py-0.5 rounded-full">
-              {unreadCount} unread
-            </span>
-          )}
+          <h2 className="m-0 text-card-title text-ink">Notifications</h2>
+          {unreadCount > 0 && <Badge tone="danger" dot={false}>{unreadCount} unread</Badge>}
         </div>
         <div className="flex items-center gap-1">
           {unreadCount > 0 && (
-            <button
-              onClick={handleMarkAllRead}
-              className="flex items-center gap-1 text-xs text-brand-600 hover:text-brand-700 font-medium px-2 py-1 rounded hover:bg-brand-50 transition-colors"
-            >
-              <CheckCheck size={12} />
-              Mark all read
-            </button>
+            <Button variant="ghost" size="sm" icon={CheckCheck} onClick={handleMarkAllRead}>Mark all read</Button>
           )}
           {displayedNotifications.length > 0 && (
-            <button
-              onClick={clearAll}
-              className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium px-2 py-1 rounded hover:bg-red-50 transition-colors"
-            >
-              <Trash2 size={12} />
-              Clear all
-            </button>
+            <Button variant="ghost" size="sm" icon={Trash2} onClick={clearAll}>Clear all</Button>
           )}
-          <button
-            onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded transition-colors"
-          >
-            <X size={16} />
-          </button>
+          <Button variant="ghost" size="sm" iconOnly icon={X} aria-label="Close notifications" onClick={onClose} />
         </div>
       </div>
 
-      {/* Notifications List */}
       <div className="max-h-80 overflow-y-auto">
         {displayedNotifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-            <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3">
-              <Bell size={20} className="text-slate-400" />
+          <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+            <div className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-surface-subtle">
+              <Bell size={20} className="text-ink-subtle" aria-hidden />
             </div>
-            <p className="text-sm text-slate-500 font-medium">No notifications</p>
-            <p className="text-xs text-slate-400 mt-1">You're all caught up!</p>
+            <p className="m-0 text-body font-medium text-ink-muted">No notifications</p>
+            <p className="m-0 mt-1 text-caption font-normal text-ink-subtle">You're all caught up.</p>
           </div>
         ) : (
           displayedNotifications.slice(0, 20).map((notification) => (
             <button
               key={notification.id}
               onClick={() => handleNotificationClick(notification)}
-              className={`w-full text-left px-4 py-3 border-b border-slate-50 hover:bg-slate-50 transition-colors last:border-b-0 ${
-                !notification.is_read ? 'bg-blue-50/50' : ''
+              className={`w-full border-b border-border px-4 py-3 text-left last:border-b-0 hover:bg-surface-subtle ${
+                !notification.is_read ? 'bg-primary-soft' : ''
               }`}
             >
               <div className="flex items-start gap-3">
-                <div
-                  className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${
-                    !notification.is_read ? 'bg-blue-500' : 'bg-transparent'
-                  }`}
+                <span
+                  aria-label={notification.is_read ? undefined : 'Unread'}
+                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${!notification.is_read ? 'bg-primary' : 'bg-transparent'}`}
                 />
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500">
-                      {notificationTypeLabel(notification.type)}
-                    </span>
-                    <span className="text-xs text-slate-400 flex-shrink-0">
-                      {timeAgo(notification.created_at)}
-                    </span>
+                    <span className="text-caption text-ink-muted">{notificationTypeLabel(notification.type)}</span>
+                    <span className="shrink-0 text-caption font-normal text-ink-subtle">{timeAgo(notification.created_at)}</span>
                   </div>
-                  <p className="text-sm font-medium text-slate-800 mt-0.5 truncate">
-                    {notification.title}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                    {notification.message}
-                  </p>
+                  <p className="m-0 mt-0.5 truncate text-body font-medium text-ink">{notification.title}</p>
+                  <p className="m-0 mt-0.5 line-clamp-2 text-small text-ink-muted">{notification.message}</p>
                 </div>
               </div>
             </button>
@@ -223,13 +193,10 @@ export default function NotificationsPanel({ onClose, onNavigate }: Notification
         )}
       </div>
 
-      {/* Footer */}
       {notifications.length > 20 && (
-        <div className="px-4 py-2 border-t border-slate-100 bg-slate-50">
-          <p className="text-xs text-slate-500 text-center">
-            Showing 20 of {notifications.length} notifications
-          </p>
-        </div>
+        <p className="m-0 border-t border-border bg-surface-subtle px-4 py-2 text-center text-caption font-normal text-ink-muted">
+          Showing 20 of {notifications.length} notifications
+        </p>
       )}
     </div>
   )

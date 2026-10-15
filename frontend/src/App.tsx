@@ -80,14 +80,13 @@ function ProtectedRoute({ children, role }: { children: React.ReactNode; role?: 
 }
 
 export default function App() {
-  const { user, isImpersonating } = useAuthStore()
+  const { user } = useAuthStore()
 
   return (
     <>
       <ImpersonationBanner />
       <TutorialOverlay />
       <TutorialWelcome />
-      <div className={isImpersonating ? 'pt-10' : ''}>
       <Routes>
       {/* Public marketing pages */}
       <Route element={<PublicLayout />}>
@@ -183,7 +182,6 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
-    </div>
     </>
   )
 }
