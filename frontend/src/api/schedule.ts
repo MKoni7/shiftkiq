@@ -58,6 +58,8 @@ export interface SchedulingSettings {
   }
   availability_rules: { lock_days: number; reminder_days_before_end: number }
   store_hours: StoreHours
+  /** Hours the owner plans to schedule per week; null = not set. */
+  weekly_hours_budget: number | null
   minimum_wage_today: number
 }
 
@@ -65,7 +67,7 @@ export const rulesApi = {
   compliance: (week_start: string) =>
     api.get<ComplianceReport>('/org-settings/compliance', { params: { week_start } }).then((r) => r.data),
   getSettings: () => api.get<SchedulingSettings>('/org-settings/scheduling').then((r) => r.data),
-  updateSettings: (payload: Partial<{ labour_rules: Record<string, unknown>; swap_rules: Record<string, unknown>; availability_rules: Record<string, unknown>; store_hours: StoreHours }>) =>
+  updateSettings: (payload: Partial<{ labour_rules: Record<string, unknown>; swap_rules: Record<string, unknown>; availability_rules: Record<string, unknown>; store_hours: StoreHours; weekly_hours_budget: number }>) =>
     api.put<SchedulingSettings>('/org-settings/scheduling', payload).then((r) => r.data),
 }
 

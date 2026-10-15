@@ -7,9 +7,10 @@ import { showToast } from '../../lib/toast'
 
 /**
  * "Ask to change": type a change in plain words, see exactly what will change, then apply.
- * Compact one-line bar until there's a preview. After applying, a Toast offers Undo.
+ * `compact`: a one-line bar until there's a preview (schedule screen); the dashboard shows the full panel.
+ * After applying, a Toast offers Undo.
  */
-export default function AssistantPanel({ weekStart, className }: { weekStart: string; className?: string }) {
+export default function AssistantPanel({ weekStart, compact = true, className }: { weekStart: string; compact?: boolean; className?: string }) {
   const qc = useQueryClient()
   const [text, setText] = useState('')
   const [preview, setPreview] = useState<AssistantPreview | null>(null)
@@ -55,7 +56,7 @@ export default function AssistantPanel({ weekStart, className }: { weekStart: st
   return (
     <div className={className}>
       <AssistantPanelView
-        compact={!preview}
+        compact={compact && !preview}
         value={text}
         onChange={(v) => { setText(v); setPreview(null); setError(null) }}
         onPreview={() => previewMut.mutate()}

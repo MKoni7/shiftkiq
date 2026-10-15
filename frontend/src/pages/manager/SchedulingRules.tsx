@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeftRight, CalendarClock, Scale, Save } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, Scale, Save, TrendingUp } from 'lucide-react'
 import { rulesApi, errorMessage } from '../../api/schedule'
 import type { SchedulingSettings } from '../../api/schedule'
 import { PageLoader } from '../../components/common/LoadingSpinner'
@@ -28,6 +28,8 @@ export default function SchedulingRules() {
     mutationFn: () => rulesApi.updateSettings({
       swap_rules: form!.swap_rules,
       availability_rules: form!.availability_rules,
+      // 0 clears the budget
+      weekly_hours_budget: form!.weekly_hours_budget ?? 0,
       labour_rules: {
         enforce: form!.labour_rules.enforce,
         excess_hours_agreement: form!.labour_rules.excess_hours_agreement,
@@ -67,6 +69,20 @@ export default function SchedulingRules() {
             </label>
           </div>
         )}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-2 flex items-center gap-2 text-card-title text-ink"><TrendingUp size={16} aria-hidden /> Labour budget</h2>
+        <label className="flex flex-wrap items-center gap-2 py-2 text-body text-ink">
+          Plan for about
+          <input
+            type="number" min={0} max={10000} step={5} className="input w-24" aria-label="Weekly hours budget"
+            value={form.weekly_hours_budget ?? ''} placeholder="None"
+            onChange={(e) => setForm({ ...form, weekly_hours_budget: e.target.value === '' ? null : Number(e.target.value) })}
+          />
+          scheduled hours a week
+        </label>
+        <p className="m-0 text-small text-ink-muted">Today compares each week's scheduled hours with this. Leave it empty if you don't budget hours.</p>
       </section>
 
       <section className="card p-5">

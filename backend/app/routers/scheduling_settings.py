@@ -93,6 +93,8 @@ def get_scheduling_settings(
         "swap_rules": get_swap_rules(org.settings),
         "availability_rules": get_availability_rules(org.settings),
         "store_hours": get_store_hours(org.settings),
+        # Labour hours the owner plans to schedule per week (Manager · Today "Hours vs budget"); None = not set.
+        "weekly_hours_budget": (org.settings or {}).get("weekly_hours_budget"),
         "minimum_wage_today": lr.minimum_wage_on(date.today(), lr.get_rules(org.settings)),
     }
 
@@ -102,6 +104,8 @@ class SchedulingSettingsUpdate(BaseModel):
     swap_rules: Optional[Dict[str, Any]] = None
     availability_rules: Optional[Dict[str, Any]] = None
     store_hours: Optional[Dict[str, Any]] = None  # replaces all days at once
+    # A positive number of hours; 0 clears it.
+    weekly_hours_budget: Optional[float] = None
 
 
 @router.put("/scheduling")
@@ -123,6 +127,13 @@ def update_scheduling_settings(
         merged = dict(settings.get(key) or {})
         merged.update({k: v for k, v in incoming.items() if k in defaults})
         settings[key] = merged
+    if payload.weekly_hours_budget is not None:
+        if payload.weekly_hours_budget < 0 or payload.weekly_hours_budget > 10000:
+            raise HTTPException(status_code=422, detail="Weekly hours budget must be between 0 and 10,000 hours")
+        if payload.weekly_hours_budget == 0:
+            settings.pop("weekly_hours_budget", None)
+        else:
+            settings["weekly_hours_budget"] = payload.weekly_hours_budget
     if payload.store_hours is not None:
         settings["store_hours"] = _validate_store_hours(payload.store_hours)
     org.settings = settings

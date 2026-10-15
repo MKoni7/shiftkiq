@@ -28,6 +28,7 @@ from app.routers import (
     time_clock,
     roles,
     scheduling_settings,
+    manager,
     availability_periods,
     schedule_assistant,
 )
@@ -71,6 +72,7 @@ app.include_router(time_clock.router, prefix="/api/time-clock", tags=["Time Cloc
 app.include_router(roles.router, prefix="/api/roles", tags=["Custom Roles"])
 app.include_router(schedule_assistant.router, prefix="/api/schedule-assistant", tags=["Schedule Assistant"])
 app.include_router(scheduling_settings.router, prefix="/api/org-settings", tags=["Scheduling Rules"])
+app.include_router(manager.router, prefix="/api/manager", tags=["Manager"])
 
 
 @app.on_event("startup")

@@ -8,6 +8,8 @@ export interface AuditLogEntry {
   entity_type: string
   entity_id: string | null
   description: string
+  /** Short sentence with the actor's first name, for activity feeds. */
+  summary: string
   details: Record<string, unknown> | null
   created_at: string
 }

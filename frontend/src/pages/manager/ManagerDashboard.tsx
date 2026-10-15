@@ -1,248 +1,178 @@
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import { Users, Calendar, Clock, AlertTriangle, TrendingUp, CheckCircle, ArrowRight, ClipboardList, ArrowLeftRight, Cpu, Pin, PhoneOff } from 'lucide-react'
-import { format, formatDistanceToNow } from 'date-fns'
+import { Calendar, ClipboardList, Clock, ShieldAlert, ShieldCheck, Sparkles, TrendingUp, Users } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
-import { usersApi } from '../../api/users'
-import { timeOffApi } from '../../api/timeOff'
-import { swapApi } from '../../api/swap'
-import { newsApi } from '../../api/news'
+import { scheduleApi, rulesApi } from '../../api/schedule'
+import { timeClockApi } from '../../api/timeClock'
+import { auditApi } from '../../api/audit'
 import AnnouncementBanner from '../../components/common/AnnouncementBanner'
-import { toISODateString, getMondayOfWeek } from '../../lib/utils'
+import AssistantPanel from '../../components/schedule/AssistantPanel'
+import DecisionList, { useDecisions } from '../../components/manager/DecisionList'
+import { useWeekCompliance } from '../../components/schedule/ComplianceBadge'
+import { usePageHeader } from '../../components/layout/PageHeader'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { StatCard, StatusBadge } from '../../ui'
+import { useAuthStore } from '../../store/authStore'
+import { getMondayOfWeek, toISODateString } from '../../lib/utils'
+import {
+  ActivityFeed, Badge, Card, CardHeader, EmptyState, PersonChip, StatCard, buttonClasses, formatHour, formatRange, parseTime,
+} from '../../ui'
 
+const clockTime = (iso: string) => formatHour(new Date(iso).getHours() + new Date(iso).getMinutes() / 60, true)
+
+function activityWhen(iso: string): string {
+  const d = new Date(iso)
+  const time = clockTime(iso)
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString('en-CA', { weekday: 'short' })} ${time}`
+}
+
+/**
+ * Manager · Today (/manager/dashboard). Leads with what needs a human, each with Shiftkiq's suggested fix;
+ * then who is working today; then what happened while you were away. Story: Screens / Manager · Today.
+ */
 export default function ManagerDashboard() {
-  const navigate = useNavigate()
-  const today = new Date()
-  const weekStart = getMondayOfWeek(today)
+  const user = useAuthStore((s) => s.user)
+  const now = new Date()
+  const weekStart = getMondayOfWeek(now)
   const weekEnd = new Date(weekStart)
   weekEnd.setDate(weekEnd.getDate() + 6)
+  const week = toISODateString(weekStart)
+  const nextWeek = new Date(weekStart)
+  nextWeek.setDate(nextWeek.getDate() + 7)
+  const today = toISODateString(now)
 
-  const { data: shifts = [], isLoading: loadingShifts } = useQuery({
-    queryKey: ['shifts', 'week', toISODateString(weekStart)],
-    queryFn: () => shiftsApi.list({ week_start: toISODateString(weekStart), week_end: toISODateString(weekEnd) }),
+  usePageHeader({ title: `Today · ${now.toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}` }, [today])
+
+  const { data: shifts = [], isLoading } = useQuery({
+    queryKey: ['shifts', 'week', week],
+    queryFn: () => shiftsApi.list({ week_start: week, week_end: toISODateString(weekEnd) }),
   })
+  const { data: decisions } = useDecisions(week)
+  const { data: settings } = useQuery({ queryKey: ['scheduling-settings'], queryFn: rulesApi.getSettings })
+  const { data: compliance } = useWeekCompliance(week)
+  const { data: clockedIn = [] } = useQuery({ queryKey: ['time-clock', 'team-active'], queryFn: timeClockApi.teamActive, refetchInterval: 60_000 })
+  const { data: audit } = useQuery({ queryKey: ['audit', 'recent'], queryFn: () => auditApi.list({ limit: 50 }) })
+  const { data: schedules = [] } = useQuery({ queryKey: ['schedules'], queryFn: scheduleApi.list })
 
-  const { data: users = [] } = useQuery({
-    queryKey: ['users'],
-    queryFn: usersApi.list,
-  })
+  if (isLoading) return <PageLoader />
 
-  const { data: timeOffRequests = [] } = useQuery({
-    queryKey: ['time-off', 'pending'],
-    queryFn: () => timeOffApi.listAll('pending'),
-  })
+  const filled = shifts.filter((s) => s.assigned_to).length
+  const open = shifts.filter((s) => s.status === 'open').length
+  const hours = shifts.filter((s) => s.assigned_to).reduce((sum, s) => sum + (s.duration_hours || 0), 0)
+  const budget = settings?.weekly_hours_budget ?? null
+  const waiting = decisions?.total ?? 0
+  const counts = decisions?.counts
+  const issues = compliance?.violations.length ?? 0
+  const notes = (compliance?.warnings.length ?? 0) + (compliance?.overtime.length ?? 0)
+  const since = Date.now() - 24 * 3600 * 1000
+  const handled = (audit?.logs ?? []).filter((l) => new Date(l.created_at).getTime() >= since).length
+  const nextDraft = schedules.find((s) => s.week_start === toISODateString(nextWeek) && s.status === 'draft')
 
-  const { data: swaps = [] } = useQuery({
-    queryKey: ['swaps', 'all'],
-    queryFn: swapApi.allSwaps,
-  })
-
-  const { data: newsPosts = [] } = useQuery({
-    queryKey: ['news'],
-    queryFn: newsApi.list,
-  })
-
-  const { data: callOuts = [] } = useQuery({
-    queryKey: ['call-outs'],
-    queryFn: () => shiftsApi.listCallOuts(7),
-  })
-
-  if (loadingShifts) return <PageLoader />
-
-  const totalShifts = shifts.length
-  const assignedShifts = shifts.filter((s) => s.status === 'assigned' || s.status === 'completed').length
-  const openShifts = shifts.filter((s) => s.is_open_for_pickup).length
-  const workers = users.filter((u) => u.role === 'worker' && u.is_active)
-  const coveragePct = totalShifts ? Math.round((assignedShifts / totalShifts) * 100) : 0
-  const pendingSwaps = swaps.filter((s) => s.status === 'pending').length
-
-  const todayShifts = shifts
-    .filter((s) => s.date === toISODateString(today))
+  const todays = shifts
+    .filter((s) => s.date === today && s.assigned_to)
     .sort((a, b) => a.start_time.localeCompare(b.start_time))
+  const activeBy = new Map(clockedIn.map((e) => [e.user_id, e]))
+  const nowHours = now.getHours() + now.getMinutes() / 60
 
-  // Quick actions with pending counts
-  const quickActions = [
-    { label: 'Build Schedule', sublabel: `${totalShifts} shifts this week`, to: '/manager/schedule', icon: Calendar, color: 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100' },
-    { label: 'Run AI Scheduler', sublabel: 'Auto-fill roster', to: '/manager/algorithm', icon: Cpu, color: 'bg-purple-50 text-purple-600 hover:bg-purple-100' },
-    ...(timeOffRequests.length > 0 ? [{ label: 'Time Off Requests', sublabel: `${timeOffRequests.length} pending`, to: '/manager/time-off', icon: ClipboardList, color: 'bg-amber-50 text-amber-600 hover:bg-amber-100' }] : []),
-    ...(pendingSwaps > 0 ? [{ label: 'Shift Requests', sublabel: `${pendingSwaps} pending`, to: '/manager/shift-swaps', icon: ArrowLeftRight, color: 'bg-orange-50 text-orange-600 hover:bg-orange-100' }] : []),
-  ]
+  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening'
+  const breakdown = counts
+    ? [counts.time_off && `${counts.time_off} time off`, counts.open_shift && `${counts.open_shift} open`, counts.swap && `${counts.swap} swap${counts.swap === 1 ? '' : 's'}`].filter(Boolean).join(' · ')
+    : ''
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto flex w-full max-w-[1192px] flex-col gap-6">
       <AnnouncementBanner />
-      {/* Welcome */}
-      <div>
-        <h1 className="page-title">Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'} 👋</h1>
-        <p className="text-slate-500 text-sm mt-1">
-          Week of {format(weekStart, 'MMMM d')} – {format(weekEnd, 'MMMM d, yyyy')}
-        </p>
-      </div>
 
-      {/* Stats grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Weekly Coverage"
-          value={`${coveragePct}%`}
-          delta={`${assignedShifts} of ${totalShifts} shifts filled`}
-          icon={TrendingUp}
-          tone={coveragePct >= 80 ? 'success' : 'warning'}
-        />
-        <StatCard
-          label="Active Workers"
-          value={workers.length}
-          delta={`${users.filter((u) => u.role === 'manager' || u.role === 'owner').length} managers`}
-          icon={Users}
-        />
-        <StatCard
-          label="Shifts This Week"
-          value={totalShifts}
-          delta={`${totalShifts - assignedShifts} unassigned`}
-          icon={Calendar}
-        />
-        <StatCard
-          label="Open for Pickup"
-          value={openShifts}
-          delta="Workers can claim these"
-          icon={AlertTriangle}
-          tone={openShifts > 0 ? 'danger' : 'brand'}
-        />
-      </div>
-
-      {/* Quick Actions */}
-      {quickActions.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          {quickActions.map((a) => (
-            <button
-              key={a.to}
-              onClick={() => navigate(a.to)}
-              className={`flex items-center gap-3 p-4 rounded-xl border border-transparent text-left transition-colors ${a.color}`}
-            >
-              <a.icon size={20} />
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">{a.label}</p>
-                <p className="text-xs opacity-75">{a.sublabel}</p>
-              </div>
-              <ArrowRight size={14} className="opacity-50" />
-            </button>
-          ))}
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="m-0 text-[28px] font-650 leading-[34px] tracking-[-0.02em]">{greeting}, {user?.first_name}</h1>
+          <p className="m-0 mt-1.5 text-[15px] leading-[22px] text-ink-muted">
+            Shiftkiq handled {handled} thing{handled === 1 ? '' : 's'} since yesterday.{' '}
+            {waiting ? `${waiting} need${waiting === 1 ? 's' : ''} your decision.` : 'Nothing needs your decision.'}
+          </p>
         </div>
-      )}
+        <Link to="/manager/schedule" className={buttonClasses({ variant: 'secondary' })}>Open this week</Link>
+        <Link to={`/manager/schedule?week=${toISODateString(nextWeek)}`} className={buttonClasses()}>
+          <Sparkles size={16} aria-hidden /> {nextDraft ? "Review next week's draft" : 'Plan next week'}
+        </Link>
+      </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Today's shifts */}
-        <div className="card">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="section-title">Today — {format(today, 'EEEE, MMM d')}</h2>
-            <Clock size={18} className="text-slate-400" />
-          </div>
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-            {todayShifts.length === 0 ? (
-              <p className="text-sm text-slate-400 text-center py-8">No shifts scheduled today</p>
-            ) : (
-              todayShifts.map((shift) => (
-                <div key={shift.id} className="flex items-center gap-3 px-5 py-3">
-                  <div
-                    className="w-2 h-8 rounded-full shrink-0"
-                    style={{ backgroundColor: shift.worker_type_color ?? '#6366f1' }}
-                  />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-900 truncate">{shift.title}</p>
-                    <p className="text-xs text-slate-500">
-                      {shift.start_time.slice(0, 5)} – {shift.end_time.slice(0, 5)}
-                      {shift.assigned_worker_name && ` • ${shift.assigned_worker_name}`}
-                    </p>
-                  </div>
-                  <StatusBadge status={shift.status} />
-                </div>
-              ))
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={Calendar} label="Shifts this week" value={shifts.length} delta={`${filled} filled · ${open} open`} />
+        <StatCard icon={ClipboardList} tone={waiting ? 'warning' : 'success'} label="Need your decision" value={waiting} delta={breakdown || 'All caught up'} />
+        {budget ? (
+          <StatCard icon={TrendingUp} tone={hours <= budget ? 'success' : 'warning'} label="Hours vs budget" value={`${Math.round(hours)} h`} delta={`of ${budget} h budgeted`} />
+        ) : (
+          <Link to="/manager/rules" className="rounded-lg no-underline">
+            <StatCard icon={TrendingUp} label="Hours scheduled" value={`${Math.round(hours)} h`} delta="Set a weekly budget in Scheduling rules" />
+          </Link>
+        )}
+        <StatCard
+          icon={issues ? ShieldAlert : ShieldCheck}
+          tone={issues ? 'danger' : 'success'}
+          label="Labour rules"
+          value={compliance ? (issues ? `${issues} issue${issues === 1 ? '' : 's'}` : 'OK') : '…'}
+          delta={issues ? 'Fix before publishing' : notes ? `${notes} thing${notes === 1 ? '' : 's'} to know` : 'Nothing to note'}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardHeader title="Needs your decision" actions={waiting ? <Badge tone="warning">{waiting} waiting</Badge> : undefined} />
+            {decisions ? <DecisionList items={decisions.items} /> : <p className="m-0 p-5 text-ink-muted">Checking…</p>}
+            {decisions && decisions.counts.open_shift > decisions.items.filter((i) => i.kind === 'open_shift').length && (
+              <p className="m-0 border-t border-border px-5 py-3 text-small text-ink-muted">
+                Showing the next {decisions.items.filter((i) => i.kind === 'open_shift').length} of {decisions.counts.open_shift} open shifts.{' '}
+                <Link to="/manager/schedule" className="font-medium text-primary">See them all on the schedule</Link>
+              </p>
             )}
-          </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="On the floor today"
+              actions={<span className="text-small text-ink-subtle">{todays.length} working · {todays.filter((s) => activeBy.has(s.assigned_to!)).length} clocked in</span>}
+            />
+            {todays.length === 0 ? (
+              <EmptyState icon={Users} title="Nobody is scheduled today" className="py-8" />
+            ) : (
+              <div className="divide-y divide-border">
+                {todays.map((s) => {
+                  const start = parseTime(s.start_time)
+                  const end = parseTime(s.end_time, true)
+                  const entry = activeBy.get(s.assigned_to!)
+                  return (
+                    <div key={s.id} className="flex items-center gap-3 px-5 py-3">
+                      <PersonChip
+                        name={s.assigned_worker_name ?? 'Someone'}
+                        meta={`${s.worker_type_name ?? s.title} · ${formatRange(start, end, true)}`}
+                        roleColor={s.worker_type_color}
+                        className="flex-1"
+                      />
+                      {entry ? <Badge tone="success">Clocked in {clockTime(entry.clock_in)}</Badge>
+                        : nowHours >= end ? <Badge>Finished</Badge>
+                        : nowHours >= start ? <Badge tone="warning">Not clocked in</Badge>
+                        : <Badge>Starts at {formatHour(start, true)}</Badge>}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </Card>
         </div>
 
-        {/* Pending time-off */}
-        <div className="card">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="section-title">Pending Time Off</h2>
-            <span className="badge bg-amber-100 text-amber-700">{timeOffRequests.length}</span>
-          </div>
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-            {timeOffRequests.length === 0 ? (
-              <div className="flex items-center gap-2 px-5 py-8 text-slate-400 justify-center">
-                <CheckCircle size={18} />
-                <span className="text-sm">All caught up!</span>
-              </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <AssistantPanel weekStart={week} compact={false} />
+          <Card>
+            <CardHeader title="Handled for you" actions={<Link to="/manager/activity" className="text-small font-medium text-primary hover:text-primary-hover">Activity log</Link>} />
+            {audit?.logs.length ? (
+              <ActivityFeed items={audit.logs.slice(0, 5).map((l) => ({ id: l.id, when: activityWhen(l.created_at), text: l.summary }))} className="px-5 pb-4 pt-2" />
             ) : (
-              timeOffRequests.map((req) => (
-                <div key={req.id} className="flex items-center gap-3 px-5 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-slate-900">{req.worker_name}</p>
-                    <p className="text-xs text-slate-500">
-                      {format(new Date(req.start_date), 'MMM d')} – {format(new Date(req.end_date), 'MMM d')}
-                      {req.reason && ` — ${req.reason}`}
-                    </p>
-                  </div>
-                  <StatusBadge status={req.status} />
-                </div>
-              ))
+              <EmptyState icon={Clock} title="Nothing yet" className="py-8">Changes and automatic approvals show up here.</EmptyState>
             )}
-          </div>
+          </Card>
         </div>
       </div>
-
-      {/* Recent Call-Outs */}
-      {callOuts.length > 0 && (
-        <div className="card border-l-4 border-l-red-400">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center gap-2">
-            <PhoneOff size={16} className="text-red-500" />
-            <h2 className="section-title">Recent Call-Outs</h2>
-            <span className="badge bg-red-100 text-red-700 ml-auto">{callOuts.length} this week</span>
-          </div>
-          <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-            {callOuts.map((s) => (
-              <div key={s.id} className="flex items-center gap-3 px-5 py-3">
-                <div className="w-2 h-8 rounded-full bg-red-400 shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-slate-900">
-                    {(s as any).original_worker_name ?? 'Worker'} — {s.title}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {format(new Date(s.date + 'T00:00:00'), 'EEE, MMM d')} • {s.call_out_reason ?? 'Sick'}
-                    {s.called_out_at && ` • ${formatDistanceToNow(new Date(s.called_out_at), { addSuffix: true })}`}
-                  </p>
-                </div>
-                <StatusBadge status={s.status} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* News Feed */}
-      {newsPosts.length > 0 && (
-        <div className="card">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="section-title">News Feed</h2>
-            <button onClick={() => navigate('/manager/news')} className="text-xs text-brand-600 hover:text-brand-700 font-medium flex items-center gap-1">
-              View All <ArrowRight size={12} />
-            </button>
-          </div>
-          <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-            {newsPosts.slice(0, 5).map((post) => (
-              <div key={post.id} className={`px-5 py-3 ${post.is_pinned ? 'bg-amber-50/50' : ''}`}>
-                <div className="flex items-center gap-2 mb-0.5">
-                  {post.is_pinned && <Pin size={12} className="text-amber-500" />}
-                  <p className="text-sm font-medium text-slate-900 truncate">{post.title}</p>
-                </div>
-                <p className="text-xs text-slate-500 line-clamp-2">{post.body}</p>
-                <p className="text-xs text-slate-400 mt-1">{post.author_name} · {format(new Date(post.created_at), 'MMM d')}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
