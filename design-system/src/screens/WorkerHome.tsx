@@ -7,8 +7,8 @@ import { Avatar, RoleDot } from '../components/Person'
 import { workerTabs } from './nav'
 
 const upcoming = [
-  { day: 'Fri', date: 9, time: '9:00 AM – 5:00 PM', role: 'Grill', color: 'amber', href: '/worker/swaps?shift=fri' },
-  { day: 'Sun', date: 11, time: '10:00 AM – 6:00 PM', role: 'Grill', color: 'amber', href: '/worker/schedule' },
+  { day: 'Fri', date: 9, time: '2:00 – 8:00 PM', role: 'Grill · Mid', color: 'amber', href: '/worker/swaps?shift=fri' },
+  { day: 'Sun', date: 11, time: '3:00 – 8:00 PM', role: 'Grill · Afternoon', color: 'amber', href: '/worker/schedule' },
 ]
 
 /**
@@ -29,12 +29,12 @@ export function WorkerHome() {
           <Avatar name="Sarah Lee" size="lg" />
         </header>
 
-        <ClockCard state="before" now="8:54 AM" stateLabel="Starts in 6 min" shift="Grill · 9:00 AM – 5:00 PM" roleColor="amber" location="Main St" onClock={() => {}} />
+        <ClockCard state="before" now="1:54 PM" stateLabel="Starts in 6 min" shift="Grill · Mid · 2:00 – 8:00 PM" roleColor="amber" location="Main St" onClock={() => {}} />
 
         <section className="flex flex-col gap-2.5">
           <div className="flex items-baseline">
             <h2 className="m-0 flex-1 text-[17px] font-semibold leading-6">Rest of your week</h2>
-            <span className="text-small tabular text-ink-subtle">40 h scheduled</span>
+            <span className="text-small tabular text-ink-subtle">29 h scheduled</span>
           </div>
           <div className="divide-y divide-border rounded-lg border border-border bg-surface shadow-sm">
             {upcoming.map((s) => (
@@ -57,13 +57,13 @@ export function WorkerHome() {
           <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-surface p-4 shadow-sm">
             <div className="flex items-start gap-3">
               <div className="flex-1">
-                <p className="m-0 font-semibold">Thu, Oct 8 · 5:00 – 11:00 PM</p>
-                <p className="m-0 mt-0.5 flex items-center gap-1.5 text-small text-ink-muted"><RoleDot color="amber" /> Grill · offered by Priya S.</p>
+                <p className="m-0 font-semibold">Thu, Oct 8 · 8:00 PM – 12:00 AM</p>
+                <p className="m-0 mt-0.5 flex items-center gap-1.5 text-small text-ink-muted"><RoleDot color="amber" /> Grill · Close · offered by Priya S.</p>
               </div>
-              <Badge tone="warning">+2 h OT</Badge>
+              <Badge>+4 h</Badge>
             </div>
-            <p className="m-0 text-small text-ink-subtle">Fits your availability. It puts you at 46 h, so Maya approves it first.</p>
-            <Button variant="secondary" block>Ask to pick it up</Button>
+            <p className="m-0 text-small text-ink-subtle">Fits your availability and every rule. No manager approval needed: it's yours as soon as you tap.</p>
+            <Button variant="secondary" block>Pick it up</Button>
           </div>
         </section>
       </div>

@@ -23,15 +23,15 @@ export function ManagerApprovals() {
 
         <DecisionItem variant="card" kind="Time off" meta="2 h ago" title="Priya Shah · Sat, Oct 10"
           actions={<><Button variant="secondary">Decline</Button><Button>Approve + Dev</Button></>}>
-          Dev Rao can take her Grill shift, 10 AM – 6 PM. No overtime, all rules pass.
+          Dev Rao can take her Grill shift, 3 – 8 PM. No overtime, all rules pass.
         </DecisionItem>
-        <DecisionItem variant="card" kind="Open shift" kindTone="warning" meta="Sat" title="Grill · Sat 5 – 11 PM"
+        <DecisionItem variant="card" kind="Open shift" kindTone="warning" meta="Sat" title="Grill · Sat 8 PM – 12 AM"
           actions={<><Button variant="secondary">Post to team</Button><Button>Offer to Marcus</Button></>}>
-          No Grill staff are free. Marcus is cross-trained and free after 5 PM.
+          No Grill staff are free. Marcus is cross-trained and free Saturday night.
         </DecisionItem>
         <DecisionItem variant="card" kind="Swap" meta="Starts tomorrow" title="Ana Kim → Jordan Lee · Thu"
           actions={<><Button variant="secondary">Decline</Button><Button>Approve</Button></>}>
-          Cashier 11 AM – 7 PM. All rules pass. It's here only because it starts in under 24 h.
+          Cashier 2 – 8 PM. All rules pass. It's here only because it starts in under 48 h.
         </DecisionItem>
 
         <section className="mt-1 flex flex-col gap-2">

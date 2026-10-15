@@ -14,10 +14,10 @@ import { activity, assistantExamples } from '../data/demo'
 import { managerNav } from './nav'
 
 const onFloor = [
-  { name: 'Sarah Lee', meta: 'Grill · 9:00 AM – 5:00 PM', color: 'amber', status: <Badge tone="success">Clocked in 8:54 AM</Badge> },
-  { name: 'Lena Ortiz', meta: 'Shift lead · 7:00 AM – 3:00 PM', color: 'indigo', status: <Badge tone="success">Clocked in 6:58 AM</Badge> },
-  { name: 'Ana Kim', meta: 'Cashier · 11:00 AM – 7:00 PM · covering Jordan', color: 'teal', status: <Badge>Starts in 2 h</Badge> },
-  { name: 'Dev Rao', meta: 'Grill · 5:00 PM – 11:00 PM', color: 'amber', status: <Badge>Starts at 5:00 PM</Badge> },
+  { name: 'Kai Wong', meta: 'Cashier · 6:00 AM – 2:00 PM', color: 'teal', status: <Badge tone="success">Clocked in 5:58 AM</Badge> },
+  { name: 'Lena Ortiz', meta: 'Shift lead · 6:00 AM – 2:00 PM', color: 'indigo', status: <Badge tone="success">Clocked in 5:57 AM</Badge> },
+  { name: 'Ana Kim', meta: 'Cashier · 2:00 – 8:00 PM · covering Jordan', color: 'teal', status: <Badge>Starts at 2:00 PM</Badge> },
+  { name: 'Dev Rao', meta: 'Grill · 8:00 PM – 12:00 AM', color: 'amber', status: <Badge>Starts at 8:00 PM</Badge> },
 ]
 
 /**
@@ -46,7 +46,7 @@ export function ManagerToday() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard icon={Calendar} label="Shifts this week" value={49} delta="44 filled · 5 open" />
           <StatCard icon={ClipboardList} tone="warning" label="Need your decision" value={3} delta="1 time off · 1 open · 1 swap" />
-          <StatCard icon={TrendingUp} tone="success" label="Hours vs budget" value="362 h" delta="of 380 h budgeted" />
+          <StatCard icon={TrendingUp} tone="success" label="Hours vs budget" value="274 h" delta="of 300 h budgeted" />
           <StatCard icon={ShieldCheck} tone="success" label="Labour rules" value="OK" delta="2 things to know" />
         </div>
 
@@ -63,16 +63,16 @@ export function ManagerToday() {
                     <Button size="sm" variant="ghost">Decline</Button>
                   </>}
                 >
-                  Sat, Oct 10 · her Grill shift 10:00 AM – 6:00 PM. Dev Rao can cover it with no overtime, and every rule still passes.
+                  Sat, Oct 10 · her Grill shift 3:00 – 8:00 PM. Dev Rao can cover it with no overtime, and every rule still passes.
                 </DecisionItem>
                 <DecisionItem
-                  title="Sat 5:00 – 11:00 PM Grill is still open" kind="Open shift" kindTone="warning" icon={AlertTriangle} iconTone="warning"
+                  title="Sat 8:00 PM – 12:00 AM Grill is still open" kind="Open shift" kindTone="warning" icon={AlertTriangle} iconTone="warning"
                   actions={<>
                     <Button size="sm">Offer to Marcus</Button>
                     <Button size="sm" variant="secondary">Post to everyone eligible</Button>
                   </>}
                 >
-                  All 3 Grill staff are unavailable: 2 not available then, 1 already working at that time. Marcus Patel works Cashier but is cross-trained on Grill and free after 5 PM, with no overtime.
+                  All 3 Grill staff are unavailable: 2 not available then, 1 already working at that time. Marcus Patel works Cashier but is cross-trained on Grill and free Saturday night, with no overtime.
                 </DecisionItem>
                 <DecisionItem
                   title="Ana Kim wants to swap with Jordan Lee" kind="Swap" icon={ArrowLeftRight} iconTone="brand"
@@ -81,13 +81,13 @@ export function ManagerToday() {
                     <Button size="sm" variant="ghost">Decline</Button>
                   </>}
                 >
-                  Thu, Oct 8 · Cashier 11:00 AM – 7:00 PM. Every rule passes. It needs you only because the shift starts in less than 24 h.
+                  Thu, Oct 8 · Cashier 2:00 – 8:00 PM. Every rule passes. It needs you only because the shift starts in less than 48 h.
                 </DecisionItem>
               </div>
             </Card>
 
             <Card>
-              <CardHeader title="On the floor today" actions={<span className="text-small text-ink-subtle">6 working · 2 clocked in</span>} />
+              <CardHeader title="On the floor today" actions={<span className="text-small text-ink-subtle">7 working · 3 clocked in</span>} />
               <div className="divide-y divide-border">
                 {onFloor.map((p) => (
                   <div key={p.name} className="flex items-center gap-3 px-5 py-3">

@@ -15,7 +15,7 @@ const preview: Preview = {
       },
     },
     options: {
-      storySort: { order: ['Introduction', 'Foundations', 'Components', 'Screens'] },
+      storySort: { order: ['Introduction', 'Foundations', 'Components', 'Screens', 'Deprecated'] },
     },
   },
   decorators: [

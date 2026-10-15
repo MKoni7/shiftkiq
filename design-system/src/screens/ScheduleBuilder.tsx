@@ -9,8 +9,8 @@ import { Card, CardHeader } from '../components/Card'
 import { ComplianceBadge } from '../components/ComplianceBadge'
 import { Sidebar, TopBar } from '../components/Navigation'
 import { RoleDot } from '../components/Person'
-import { WeekGrid, WeekGridLegend } from '../components/WeekGrid'
-import { assistantPreview, openShiftsThisWeek, thisWeek, thisWeekDays } from '../data/demo'
+import { ScheduleCalendar, ScheduleCalendarLegend } from '../components/ScheduleCalendar'
+import { assistantPreview, calendarThisWeek, openShiftsThisWeek } from '../data/demo'
 import { managerNav } from './nav'
 
 export interface ScheduleBuilderProps {
@@ -19,12 +19,14 @@ export interface ScheduleBuilderProps {
 }
 
 /**
- * The manager's main canvas (/manager/schedule): week grid, open shifts with reasons in a side
- * rail, "Ask to change" above the grid, labour rules always visible in the top bar.
+ * The manager's main canvas (/manager/schedule): an hour-by-hour week where each shift template is
+ * an outline holding its people; open spots with reasons below; "Ask to change" above; labour rules
+ * always visible in the top bar.
  */
 export function ScheduleBuilder({ withPreview = false }: ScheduleBuilderProps) {
   const [ask, setAsk] = useState(withPreview ? 'Give Sarah Friday off and keep the grill covered' : '')
   const [preview, setPreview] = useState<AssistantPreview | null>(withPreview ? assistantPreview : null)
+  const [showNames, setShowNames] = useState(false)
   return (
     <AppShell
       sidebar={<Sidebar groups={managerNav('schedule')} tag="Main St" />}
@@ -41,8 +43,9 @@ export function ScheduleBuilder({ withPreview = false }: ScheduleBuilderProps) {
         <Button variant="secondary" size="sm">This week</Button>
         <Button variant="secondary" size="sm" iconOnly icon={ChevronRight} aria-label="Next week" />
         <span className="ml-2 font-semibold">Oct 5 – 11, 2026</span>
-        <span className="ml-2 text-small text-ink-subtle">49 shifts · 44 filled · 5 open · 362 of 380 budgeted h</span>
+        <span className="ml-2 hidden text-small text-ink-subtle 2xl:inline">49 spots · 44 filled · 5 open · 274 of 300 budgeted h</span>
         <span className="flex-1" />
+        <ShowNamesSwitch on={showNames} onChange={setShowNames} />
         <Button variant="ghost" size="sm" icon={MoreHorizontal}>More</Button>
         <Button variant="secondary" size="sm" icon={Copy}>Copy last week</Button>
         <Button size="sm" icon={Sparkles}>Build next week</Button>
@@ -58,38 +61,48 @@ export function ScheduleBuilder({ withPreview = false }: ScheduleBuilderProps) {
         onCancel={() => setPreview(null)}
       />
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0">
-          <WeekGrid days={thisWeekDays} roles={thisWeek} onShiftClick={() => {}} />
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <WeekGridLegend />
-            <span className="text-caption font-normal text-ink-subtle">Drag a person onto a shift to assign. Rules are checked on drop.</span>
-          </div>
+      <div>
+        <ScheduleCalendar days={calendarThisWeek} now={8.9} showNames={showNames} onBlockClick={() => {}} onWorkerClick={() => {}} />
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <ScheduleCalendarLegend />
+          <span className="text-caption font-normal text-ink-subtle">Drag a person onto a spot to assign. Rules are checked on drop.</span>
         </div>
+      </div>
 
-        <aside className="flex flex-col gap-4">
-          <Card>
-            <CardHeader title={`${openShiftsThisWeek.length} open shifts`} actions={<Button variant="secondary" size="sm">Post all to team</Button>} />
-            <div className="divide-y divide-border">
-              {openShiftsThisWeek.map((o) => (
-                <div key={o.id} className="flex flex-col gap-1.5 px-5 py-3.5">
-                  <div className="flex items-center gap-2 font-semibold"><RoleDot color={o.color} />{o.title}</div>
-                  <p className="m-0 text-small text-ink-muted">{o.reason}</p>
-                  {o.suggestion && (
-                    <div className="flex items-center gap-2">
-                      <Button size="sm">{o.suggestion.label}</Button>
-                      <span className="text-caption font-normal text-ink-subtle">{o.suggestion.note}</span>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Callout tone="warning" title="2 things to know">
-            Ana reaches 48 h after covering Jordan: 4 h of overtime pay, and no more shifts this week. Prep shifts need a 30-min meal break after 5 h.
-          </Callout>
-        </aside>
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader title={`${openShiftsThisWeek.length} open spots`} actions={<Button variant="secondary" size="sm">Post all to team</Button>} />
+          <div className="grid grid-cols-1 md:grid-cols-2">
+            {openShiftsThisWeek.map((o) => (
+              <div key={o.id} className="flex flex-col gap-1.5 border-b border-border px-5 py-3.5 md:odd:border-r">
+                <div className="flex items-center gap-2 font-semibold"><RoleDot color={o.color} />{o.title}</div>
+                <p className="m-0 text-small text-ink-muted">{o.reason}</p>
+                {o.suggestion && (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm">{o.suggestion.label}</Button>
+                    <span className="text-caption font-normal text-ink-subtle">{o.suggestion.note}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Callout tone="warning" title="2 things to know">
+          Ana reaches 43 h after covering Jordan, 1 h under the overtime line, so avoid adding shifts. Opening shifts need a 30-min meal break after 5 h.
+        </Callout>
       </div>
     </AppShell>
+  )
+}
+
+/** Toggle that shows template names on every outline (touch screens can't hover). */
+export function ShowNamesSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={() => onChange(!on)} className="inline-flex h-8 items-center gap-2 px-1 text-small font-medium text-ink-muted">
+      <span aria-hidden className={`relative h-[18px] w-[30px] rounded-full transition-colors ${on ? 'bg-primary' : 'bg-border-strong'}`}>
+        <span className={`absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-transform ${on ? 'translate-x-3' : ''}`} />
+      </span>
+      Show shift names
+    </button>
   )
 }

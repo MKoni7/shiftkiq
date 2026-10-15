@@ -11,8 +11,12 @@ This folder is the source of truth for how Shiftkiq looks and behaves. When you 
 - Every screen must work in light and dark (`data-theme="dark"` on `<html>`), at 390px and at 1440px.
 - One `primary` button per screen. Destructive actions use `danger` and sit behind a Modal.
 - Status always shows a word (+ icon/dot), never colour alone: use `StatusBadge` / `toneForStatus`.
-- Anything the scheduler or assistant proposes is shown as `ShiftBlock state="proposed"` and needs an explicit
+- Anything the scheduler or assistant proposes is shown as a `CalendarWorker` with `state: 'proposed'` and needs an explicit
   Apply / Publish. After applying, show a `Toast` with Undo.
+- The schedule is `ScheduleCalendar`: hours down the side, days across, one outline per shift template holding its
+  people. Never reintroduce rows by role or time-of-day buckets.
+- Shift templates on the same day never overlap (enforce on the server and in the Shift templates form with
+  `validateDayTemplates`).
 - Every open shift shows its reason (`unfilled_reason` from the algorithm, or the eligibility check).
 - Copy: sentence case, Canadian spelling (labour), no emoji, buttons say the outcome ("Rebuild week", never "OK").
 - Icons: `lucide-react`, 16px in buttons/badges, 18px in nav, 20px in the top bar.

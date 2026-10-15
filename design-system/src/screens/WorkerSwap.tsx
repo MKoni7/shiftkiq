@@ -10,8 +10,8 @@ import { cn } from '../lib/cn'
 type Mode = 'swap' | 'give' | 'callout'
 /** swapApi.whoCanCover(shift_id) — extended with a reason line per person. */
 const candidates = [
-  { id: 'dev', name: 'Dev Rao', meta: 'Free · 34 h with this shift' },
-  { id: 'marcus', name: 'Marcus Patel', meta: 'Cross-trained on Grill · 24 h with this shift' },
+  { id: 'dev', name: 'Dev Rao', meta: 'Free · 24 h with this shift' },
+  { id: 'marcus', name: 'Marcus Patel', meta: 'Cross-trained on Grill · 17 h with this shift' },
 ]
 
 /**
@@ -46,8 +46,8 @@ export function WorkerSwap() {
             Fri<b className="text-[18px] leading-[22px] tabular text-ink">9</b>
           </span>
           <div>
-            <p className="m-0 font-semibold tabular">9:00 AM – 5:00 PM</p>
-            <p className="m-0 mt-0.5 flex items-center gap-1.5 text-small text-ink-muted"><RoleDot color="amber" /> Grill · Main St · 8 h</p>
+            <p className="m-0 font-semibold tabular">2:00 – 8:00 PM</p>
+            <p className="m-0 mt-0.5 flex items-center gap-1.5 text-small text-ink-muted"><RoleDot color="amber" /> Grill · Mid · Main St · 6 h</p>
           </div>
         </div>
 
@@ -67,7 +67,7 @@ export function WorkerSwap() {
               <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-soft text-primary-soft-ink"><Users size={14} aria-hidden /></span>)}
           </div>
           <p className="m-0 mt-1 px-0.5 text-small text-ink-subtle">
-            Can't take it: Priya, who already works 5–11 PM Friday (13 h daily limit), and Ana, who is at the 48 h weekly limit.
+            Can't take it: Priya, who isn't available Friday afternoons, and Ana, who already works the Friday opening (13 h daily limit).
           </p>
         </fieldset>
 

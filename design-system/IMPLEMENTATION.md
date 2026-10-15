@@ -1,5 +1,13 @@
 # Implementation plan: bringing the redesign into `frontend/`
 
+> **Status (Oct 15, 2026):** Phase 1 is done. The components were copied into `frontend/src/ui/`. Since then the
+> schedule view changed to the approved **hour-by-hour calendar with shift-template outlines** (`ScheduleCalendar`), and
+> templates may no longer overlap. Before continuing:
+> - Re-sync `frontend/src/ui/` from `design-system/src/`. Copy `components/ScheduleCalendar.tsx`, `lib/templates.ts`,
+>   `components/AppShell.tsx` and `index.ts`.
+> - Delete `WeekGrid` and `ShiftBlock` (and their stories) from both places.
+> - Remove the "Legacy" block from `design-system/src/data/demo.ts`.
+
 This is the brief for Claude Code. The Storybook in this folder is the spec. Build the app screens to
 match its **Screens** stories, using its components, in both themes.
 
@@ -74,30 +82,66 @@ Story: *Screens / Manager · Today*.
 | Handled for you | `auditApi.list({limit: 5})` | Audit entries need a human sentence. Add `summary` to `AuditLog` on the server, or map `action` + `entity_type` to text in one place on the client. |
 
 ### 3b. Manager · Schedule builder: `/manager/schedule` (`pages/manager/ScheduleBuilder.tsx`)
-Story: *Screens / Manager · Schedule builder* and *… · Ask to change*.
+Story: *Screens / Manager · Schedule builder* and *… · Ask to change*. Component: *Components / ScheduleCalendar*.
 
-- **Toolbar:** week switcher; Build schedule (primary); Copy last week (`shiftsApi.propagateWeek`); More (from templates, Delete all with a `Modal` confirm). This keeps the current behaviour, only restyled.
-- **Week grid:** `WeekGrid`, with role rows built from worker types. Map shifts like this:
-  - `status: 'open'` → `state="open"`
-  - a shift with `call_out_reason` → `state="callout"`, tag "Out", with the covering shift tagged "Cover"
-  - unapplied assistant or algorithm changes → `state="proposed"`
+**Approved layout (owner sign-off, Oct 2026):** hours of the day down the side (6 AM to midnight), Monday–Sunday
+across. Each shift template the owner created in Shift templates is an **outline** spanning its hours on that day.
+Inside each outline are the people working it, with their worker type and colour dot. Hovering or keyboard-focusing an
+outline shows the template's name. A **Show shift names** switch puts the names on every outline for touch screens.
+There are **no rows by role** and **no Morning/Midday/Evening buckets**.
 
-  Keep the existing drag-to-assign behaviour, rendered with `ShiftBlock`.
-- **Open shifts rail:** reasons come from `AlgorithmResult.shift_preview[].unfilled_reason`. For weeks the algorithm didn't
-  build, add `GET /shifts/open/reasons?week_start=` on the server. It runs the eligibility check per open shift and returns
-  the reason plus the best suggestion. "Post all to team" calls `shiftsApi.openForPickup` per shift.
-- **Under 768px:** replace the grid with a day picker and a list of `ShiftBlock`s for that day.
+- **Toolbar:**
+  - week switcher
+  - Show shift names switch
+  - More: "Add empty shifts from templates" and "Delete all", with a `Modal` confirm
+  - Copy last week (`shiftsApi.propagateWeek`)
+  - Build next week (primary)
+- **Calendar:** `<ScheduleCalendar days=… now=… showNames=… onBlockClick onWorkerClick />`. Build `days` like this:
+  1. For each day, take that day's templates from `shiftsApi.listTemplates()` (`day_of_week`, `start_time`, `end_time`,
+     `name`), using `parseTime()` from `lib/templates.ts`.
+  2. Put each shift in the block of its `template_id`. A shift with no template (made by hand) goes into the block whose
+     hours contain its start time.
+  3. One `CalendarWorker` per filled or required spot:
+     - `status: 'open'` → `state: 'open'`
+     - `call_out_reason` → `state: 'callout'`, and the shift that replaced it → `state: 'cover'`
+     - an unapplied assistant or algorithm change → `state: 'proposed'`
+     - `role`/`roleColor` come from `worker_type_name`/`worker_type_color`
+
+  Clicking a worker opens the assign list (reuse PeopleRoster's AssignList and `POST /shifts/{id}/add-person`).
+  Keep drag-to-assign onto a worker chip.
+- **Open spots card:** reasons come from `AlgorithmResult.shift_preview[].unfilled_reason`. For weeks the algorithm
+  didn't build, add `GET /shifts/open/reasons?week_start=` on the server. It runs the eligibility check per open shift
+  and returns the reason plus the best suggestion. "Post all to team" calls `shiftsApi.openForPickup` for each.
+- **Under 768px:** show a day picker and that day's outlines stacked (the same `TemplateBlock`s at full width, no hour axis).
+
+#### New rule: shift templates never overlap
+The owner splits each day into templates that run **back to back**. If Opening ends at 2 PM, the next template starts at
+2 PM or later. This is what lets every outline use the full width of its day.
+
+- **Server:** in the shift-template create and update routes, reject a template whose time range overlaps another
+  template on the same `day_of_week` for that organization. Return 422 with the message from the same logic as
+  `validateDayTemplates()` in `lib/templates.ts`, e.g. "Mid starts at 9 AM, before Opening ends at 2 PM. Start it at
+  2 PM or later." Add backend tests.
+- **Shift templates page:** validate as the owner types, using `validateDayTemplates()`. When adding a template, prefill
+  its start with the end of the day's last template. Show the day's templates as a mini timeline so gaps and order are
+  obvious.
+- **Existing data:** write a one-off check that lists overlapping templates per organization. Don't auto-change them:
+  show owners a banner on Shift templates ("2 templates overlap on Monday — fix them so your schedule reads clearly")
+  until they're fixed. Until then the calendar still renders, and the component logs a warning in development.
+- Hours budget, overtime and the scheduler are unaffected: they already work per shift.
 
 ### 3c. Manager · Review a built week (same route, draft state)
 Story: *Screens / Manager · Review a built week*.
 
 - Shown when the week's schedule is a draft, or right after `algorithmApi.run`.
+- **Calendar:** the same `ScheduleCalendar` and Show shift names switch.
+  - Workers who differ from last week are `state: 'proposed'` (dashed indigo, "New"). Diff against the previous week's
+    shifts by template, day and person.
+  - Holiday badge on the day header (`extra`), from the holidays API.
 - **Strategy:** a `SegmentedControl` fed by `algorithmApi.listAlgorithms()` (keys and labels from the server). "Rebuild" re-runs.
   Rebuilding a published week opens the existing confirmation, as a `Modal`.
-- **Dashed blocks:** diff against the previous week's shifts by role, day, time and person.
 - **Hours per person:** from the algorithm result's per-worker hours. Use `max_hours_per_week` / `min_hours_per_week` as the target.
-- **Why N are open:** `unfilled_reason`.
-- **Holiday badge:** from the holidays API.
+- **Why N are open:** `unfilled_reason`, titled "Day Template · Role · hours".
 - **Sticky footer:** Publish calls `scheduleApi.publish(id)`. Discard deletes the draft. Publish is disabled while
   `ComplianceBadge.issues > 0`, with the reason shown next to it.
 

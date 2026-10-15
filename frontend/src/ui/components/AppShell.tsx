@@ -18,7 +18,7 @@ export function AppShell({ sidebar, topbar, children, footer, className }: AppSh
       <div className="flex min-w-0 flex-1 flex-col">
         {topbar}
         <main className="flex flex-1 flex-col gap-6 px-4 py-6 md:px-8">{children}</main>
-        {footer && <div className="sticky bottom-0 border-t border-border bg-surface px-4 py-3.5 md:px-8">{footer}</div>}
+        {footer && <div className="sticky bottom-0 z-20 border-t border-border bg-surface px-4 py-3.5 md:px-8">{footer}</div>}
       </div>
     </div>
   )
