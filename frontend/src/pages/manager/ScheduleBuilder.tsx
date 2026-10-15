@@ -534,7 +534,7 @@ export default function ScheduleBuilder() {
       </div>
 
       {showAssistant && (
-        <AssistantPanel weekStart={toISODateString(weekStart)} onClose={() => setShowAssistant(false)} />
+        <AssistantPanel weekStart={toISODateString(weekStart)} />
       )}
 
       {confirmReplacePublished && (

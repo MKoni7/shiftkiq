@@ -92,7 +92,16 @@ export const assistantApi = {
   preview: (week_start: string, request: string) =>
     api.post<AssistantPreview>('/schedule-assistant/preview', { week_start, request }).then((r) => r.data),
   apply: (week_start: string, understood: string, operations: Array<Record<string, unknown>>) =>
-    api.post<{ applied: number; changes: AssistantChange[]; problems: string[] }>('/schedule-assistant/apply', { week_start, understood, operations }).then((r) => r.data),
+    api.post<{ applied: number; changes: AssistantChange[]; problems: string[]; undo: AssistantUndoStep[] }>('/schedule-assistant/apply', { week_start, understood, operations }).then((r) => r.data),
+  /** Reverse an apply with the `undo` steps it returned; shifts edited since are skipped. */
+  undo: (week_start: string, steps: AssistantUndoStep[]) =>
+    api.post<{ reverted: number; skipped: number }>('/schedule-assistant/undo', { week_start, steps }).then((r) => r.data),
+}
+
+export interface AssistantUndoStep {
+  shift_id: string
+  before: string | null
+  after: string | null
 }
 
 /** Pull the server's plain-English error message out of an axios error. */

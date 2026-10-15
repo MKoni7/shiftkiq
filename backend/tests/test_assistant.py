@@ -97,3 +97,40 @@ def test_workers_cannot_use_assistant(client, make, db):
     r = client.post("/api/schedule-assistant/preview", json={
         "week_start": str(WEEK), "request": "Give Ben Monday off"}, headers=auth(sarah))
     assert r.status_code == 403
+
+
+def _apply_day_off(client, mgr):
+    body = client.post("/api/schedule-assistant/preview", json={
+        "week_start": str(WEEK), "request": "Give Sarah Friday off and keep the grill covered"}, headers=auth(mgr)).json()
+    return client.post("/api/schedule-assistant/apply", json={
+        "week_start": str(WEEK), "operations": body["operations"], "understood": body["understood"]},
+        headers=auth(mgr)).json()
+
+
+def test_undo_reverts_an_apply(client, make, db):
+    org, mgr, sarah, ben, s1, s2 = _week(client, make, db)
+    applied = _apply_day_off(client, mgr)
+    assert applied["undo"] == [{"shift_id": s1.id, "before": sarah.id, "after": ben.id}]
+    r = client.post("/api/schedule-assistant/undo", json={"week_start": str(WEEK), "steps": applied["undo"]}, headers=auth(mgr))
+    assert r.json() == {"reverted": 1, "skipped": 0}
+    db.expire_all()
+    assert db.get(Shift, s1.id).assigned_to == sarah.id and db.get(Shift, s1.id).status == "assigned"
+
+
+def test_undo_leaves_shifts_changed_since_alone(client, make, db):
+    org, mgr, sarah, ben, s1, s2 = _week(client, make, db)
+    applied = _apply_day_off(client, mgr)
+    db.expire_all()
+    shift = db.get(Shift, s1.id)
+    shift.assigned_to, shift.status = None, "open"  # someone edited it after the apply
+    db.commit()
+    r = client.post("/api/schedule-assistant/undo", json={"week_start": str(WEEK), "steps": applied["undo"]}, headers=auth(mgr))
+    assert r.json() == {"reverted": 0, "skipped": 1}
+    db.expire_all()
+    assert db.get(Shift, s1.id).assigned_to is None
+
+
+def test_workers_cannot_undo(client, make, db):
+    org, mgr, sarah, ben, s1, s2 = _week(client, make, db)
+    r = client.post("/api/schedule-assistant/undo", json={"week_start": str(WEEK), "steps": []}, headers=auth(sarah))
+    assert r.status_code == 403

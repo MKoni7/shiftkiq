@@ -31,6 +31,18 @@ class ApplyIn(BaseModel):
     operations: List[Dict[str, Any]]
 
 
+class UndoStep(BaseModel):
+    shift_id: str
+    # Who had the shift before the change (None = it was open) and who has it after.
+    before: Optional[str] = None
+    after: Optional[str] = None
+
+
+class UndoIn(BaseModel):
+    week_start: date
+    steps: List[UndoStep]
+
+
 def _monday(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
@@ -94,12 +106,15 @@ def apply(
     ).first() is not None
 
     touched_workers = set()
+    undo: List[Dict[str, Optional[str]]] = []
     for sid, wid in plan.final.items():
         s = db.query(Shift).filter(Shift.id == sid, Shift.organization_id == current_user.organization_id).first()
         if not s:
             continue
         if s.assigned_to:
             touched_workers.add(s.assigned_to)
+        if s.assigned_to != wid:
+            undo.append({"shift_id": s.id, "before": s.assigned_to, "after": wid})
         s.assigned_to = wid
         s.status = "assigned" if wid else "open"
         if wid:
@@ -121,4 +136,32 @@ def apply(
         details={"changes": plan.changes},
     )
     db.commit()
-    return {"applied": len(plan.changes), "changes": plan.changes, "problems": plan.problems}
+    # `undo` goes back to POST /undo unchanged to reverse exactly these assignments.
+    return {"applied": len(plan.changes), "changes": plan.changes, "problems": plan.problems, "undo": undo}
+
+
+@router.post("/undo")
+def undo(
+    payload: UndoIn,
+    current_user: User = Depends(require_permission("can_manage_schedule")),
+    db: Session = Depends(get_db),
+):
+    """Reverse an apply. A shift someone has changed since is left alone and reported as skipped."""
+    week = _monday(payload.week_start)
+    reverted, skipped = 0, 0
+    for step in payload.steps:
+        s = db.query(Shift).filter(Shift.id == step.shift_id, Shift.organization_id == current_user.organization_id).first()
+        if not s or s.assigned_to != step.after:
+            skipped += 1
+            continue
+        s.assigned_to = step.before
+        s.status = "assigned" if step.before else "open"
+        reverted += 1
+    if reverted:
+        log_action(
+            db, org_id=current_user.organization_id, user=current_user,
+            action="assistant_undo", entity_type="schedule", entity_id=str(week),
+            description=f"{current_user.full_name} undid an assistant change ({reverted} shift(s))",
+        )
+    db.commit()
+    return {"reverted": reverted, "skipped": skipped}
