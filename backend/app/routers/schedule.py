@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.dependencies import get_current_user, require_manager
 from app.models.schedule import ScheduleDraft
 from app.models.shift import Shift
+from app.models import ShiftBid, ShiftSwapRequest, TimeClock
 from app.models.user import User
 from app.schemas.schedule import ScheduleCreate
 from app.services.audit_service import log_action
@@ -126,9 +127,12 @@ def publish_schedule(
 @router.delete("/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_schedule(
     schedule_id: str,
+    discard_shifts: bool = Query(False, description="Also remove the shifts this build made"),
     current_user: User = Depends(require_manager),
     db: Session = Depends(get_db),
 ):
+    """Delete a draft. With discard_shifts, also undo the build: its assigned shifts and the empty
+    template shifts it generated go too (anything with a swap, bid or clock-in is kept)."""
     schedule = db.query(ScheduleDraft).filter(
         ScheduleDraft.id == schedule_id,
         ScheduleDraft.organization_id == current_user.organization_id,
@@ -136,10 +140,32 @@ def delete_schedule(
     ).first()
     if not schedule:
         raise HTTPException(status_code=404, detail="Schedule not found or not a draft")
+    removed = 0
+    if discard_shifts:
+        week_end = schedule.week_start + timedelta(days=6)
+        candidates = db.query(Shift).filter(
+            Shift.organization_id == current_user.organization_id,
+            Shift.date >= schedule.week_start, Shift.date <= week_end,
+        ).all()
+        for sh in candidates:
+            made_by_build = sh.schedule_id == schedule.id or (
+                sh.schedule_id is None and sh.template_id and sh.status == "open"
+                and sh.assigned_to is None and sh.original_worker_id is None
+            )
+            has_history = (
+                db.query(ShiftSwapRequest).filter(ShiftSwapRequest.shift_id == sh.id).first()
+                or db.query(ShiftBid).filter(ShiftBid.shift_id == sh.id).first()
+                or db.query(TimeClock).filter(TimeClock.shift_id == sh.id).first()
+            )
+            if made_by_build and not has_history:
+                db.delete(sh)
+                removed += 1
+        db.flush()
     log_action(
         db, org_id=current_user.organization_id, user=current_user,
         action="delete", entity_type="schedule", entity_id=schedule_id,
-        description=f"{current_user.full_name} deleted schedule draft for week of {schedule.week_start}",
+        description=f"{current_user.full_name} discarded the draft for week of {schedule.week_start}"
+                    + (f" and its {removed} shift(s)" if discard_shifts else ""),
     )
     db.delete(schedule)
     db.commit()

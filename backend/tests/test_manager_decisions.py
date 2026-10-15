@@ -165,3 +165,20 @@ def test_open_shift_reasons_for_the_schedule(client, make, db):
     assert row["suggestion"]["label"] == "Offer to Dev" and row["suggestion"]["worker_id"] == dev.id
     assert "1 other Grill staff can't: 1 already has a shift that day" in row["reason"]
     assert client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(priya)).status_code == 403
+
+
+def test_discarding_a_draft_removes_what_the_build_made(client, make, db):
+    from app.models import ScheduleDraft
+    org, grill, mgr, priya, dev = _team(client, make, db)
+    make.template(org, "Open", 0, time(9), time(14), [(grill, 2)])
+    r = client.post("/api/algorithm/run", json={"week_start": str(WEEK), "algorithm": "balanced_hours", "params": {}}, headers=auth(mgr))
+    assert r.status_code == 200, r.text
+    sid = r.json()["schedule_id"]
+    assert db.query(Shift).filter(Shift.date == WEEK).count() >= 1
+    keep = _shift(db, org, grill, 2, who=priya.id)  # made by hand, not part of the build
+    r = client.delete(f"/api/schedules/{sid}", params={"discard_shifts": True}, headers=auth(mgr))
+    assert r.status_code == 204
+    db.expire_all()
+    assert db.query(Shift).filter(Shift.date == WEEK).count() == 0
+    assert db.get(Shift, keep.id) is not None
+    assert db.get(ScheduleDraft, sid) is None
