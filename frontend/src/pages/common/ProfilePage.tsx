@@ -6,12 +6,12 @@ import { usersApi } from '../../api/users'
 import { useAuthStore } from '../../store/authStore'
 import { getApiError } from '../../lib/utils'
 import type { NotificationPreferences } from '../../types'
-import toast from 'react-hot-toast'
 import { SegmentedControl } from '../../ui'
 import { useThemeStore, type ThemePreference } from '../../store/themeStore'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { workerNav, workerTabs } from '../../components/layout/nav'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface ProfileForm {
   first_name: string
@@ -46,19 +46,19 @@ export default function ProfilePage() {
       const payload: Record<string, unknown> = { first_name: d.first_name, last_name: d.last_name, phone: d.phone || null }
       return usersApi.updateMe(payload)
     },
-    onSuccess: () => { fetchMe(); toast.success('Profile updated') },
-    onError: (e) => toast.error(getApiError(e, 'Update failed')),
+    onSuccess: () => { fetchMe(); showToast('Profile updated') },
+    onError: (e) => showErrorToast(getApiError(e, 'Update failed')),
   })
 
   const pwMut = useMutation({
     mutationFn: (d: PasswordForm) => usersApi.changePassword(d.current_password, d.new_password),
-    onSuccess: () => { toast.success('Password changed'); resetPw() },
-    onError: (e) => toast.error(getApiError(e, 'Password change failed')),
+    onSuccess: () => { showToast('Password changed'); resetPw() },
+    onError: (e) => showErrorToast(getApiError(e, 'Password change failed')),
   })
 
   const onPwSubmit = (d: PasswordForm) => {
-    if (d.new_password !== d.confirm_password) { toast.error('Passwords do not match'); return }
-    if (d.new_password.length < 6) { toast.error('Password must be at least 6 characters'); return }
+    if (d.new_password !== d.confirm_password) { showErrorToast('Passwords do not match'); return }
+    if (d.new_password.length < 6) { showErrorToast('Password must be at least 6 characters'); return }
     pwMut.mutate(d)
   }
 
@@ -236,9 +236,9 @@ function NotificationSettings() {
     mutationFn: (update: Partial<NotificationPreferences>) => usersApi.updatePreferences(update),
     onSuccess: (data) => {
       qc.setQueryData(['notification-preferences'], data)
-      toast.success('Settings saved')
+      showToast('Settings saved')
     },
-    onError: (e) => toast.error(getApiError(e, 'Failed to save')),
+    onError: (e) => showErrorToast(getApiError(e, 'Failed to save')),
   })
 
   const handleToggle = (key: keyof NotificationPreferences) => {

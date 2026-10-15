@@ -5,8 +5,8 @@ import { MessageSquare, MessageSquareOff, Pin, Plus, Send, Trash2, Edit3, X } fr
 import { newsApi, NewsPost, NewsComment } from '../../api/news'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useAuthStore } from '../../store/authStore'
-import toast from 'react-hot-toast'
 import { useConfirm } from '../../components/common/ConfirmDialog'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 function CommentSection({ post }: { post: NewsPost }) {
   const qc = useQueryClient()
@@ -27,7 +27,7 @@ function CommentSection({ post }: { post: NewsPost }) {
       qc.invalidateQueries({ queryKey: ['news'] })
       setCommentText('')
     },
-    onError: () => toast.error('Failed to post comment'),
+    onError: () => showErrorToast('Failed to post comment'),
   })
 
   const deleteMut = useMutation({
@@ -36,7 +36,7 @@ function CommentSection({ post }: { post: NewsPost }) {
       qc.invalidateQueries({ queryKey: ['news-comments', post.id] })
       qc.invalidateQueries({ queryKey: ['news'] })
     },
-    onError: () => toast.error('Failed to delete comment'),
+    onError: () => showErrorToast('Failed to delete comment'),
   })
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -125,10 +125,10 @@ export default function ManagerNewsFeed() {
     mutationFn: newsApi.create,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['news'] })
-      toast.success('Post published')
+      showToast('Post published')
       resetForm()
     },
-    onError: () => toast.error('Failed to publish'),
+    onError: () => showErrorToast('Failed to publish'),
   })
 
   const updateMut = useMutation({
@@ -136,17 +136,17 @@ export default function ManagerNewsFeed() {
       newsApi.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['news'] })
-      toast.success('Post updated')
+      showToast('Post updated')
       resetForm()
     },
-    onError: () => toast.error('Failed to update'),
+    onError: () => showErrorToast('Failed to update'),
   })
 
   const deleteMut = useMutation({
     mutationFn: newsApi.delete,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['news'] })
-      toast.success('Post deleted')
+      showToast('Post deleted')
     },
   })
 

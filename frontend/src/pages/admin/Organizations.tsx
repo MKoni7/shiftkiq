@@ -5,9 +5,9 @@ import { PlusCircle, Power, ExternalLink, Copy } from 'lucide-react'
 import { adminApi, type AdminOrg } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface OrgForm {
   name: string
@@ -36,8 +36,8 @@ export default function Organizations() {
         org: { name: data.name, slug: data.slug, timezone: data.timezone },
         owner: { email: data.owner_email, password: data.owner_password, first_name: data.owner_first_name, last_name: data.owner_last_name },
       }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-orgs'] }); qc.invalidateQueries({ queryKey: ['admin-stats'] }); toast.success('Organization created'); setShowCreate(false); reset() },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to create')),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-orgs'] }); qc.invalidateQueries({ queryKey: ['admin-stats'] }); showToast('Organization created'); setShowCreate(false); reset() },
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to create')),
   })
 
   const toggleMut = useMutation({
@@ -47,7 +47,7 @@ export default function Organizations() {
 
   const copyInvite = (code: string) => {
     navigator.clipboard.writeText(code)
-    toast.success('Invite code copied')
+    showToast('Invite code copied')
   }
 
   if (isLoading) return <PageLoader />

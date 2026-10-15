@@ -16,8 +16,8 @@ import { timeClockApi } from '../../api/timeClock'
 import { usersApi } from '../../api/users'
 import { toISODateString, getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import type { TimeClockEntry, TimeClockSummary } from '../../types'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function Timesheet() {
   const qc = useQueryClient()
@@ -66,19 +66,19 @@ export default function Timesheet() {
   const approveMut = useMutation({
     mutationFn: (id: string) => timeClockApi.approve(id),
     onSuccess: () => {
-      toast.success('Approved')
+      showToast('Approved')
       qc.invalidateQueries({ queryKey: ['tc-team'] })
     },
-    onError: (e) => toast.error(getApiError(e)),
+    onError: (e) => showErrorToast(getApiError(e)),
   })
 
   const flagMut = useMutation({
     mutationFn: (id: string) => timeClockApi.flag(id),
     onSuccess: () => {
-      toast.success('Flagged')
+      showToast('Flagged')
       qc.invalidateQueries({ queryKey: ['tc-team'] })
     },
-    onError: (e) => toast.error(getApiError(e)),
+    onError: (e) => showErrorToast(getApiError(e)),
   })
 
   const { data: geofence, isLoading: loadingGeofence } = useQuery({
@@ -90,10 +90,10 @@ export default function Timesheet() {
     mutationFn: (params: { enabled: boolean; latitude?: number; longitude?: number; radius_meters?: number }) =>
       timeClockApi.setGeofence(params),
     onSuccess: () => {
-      toast.success('Geofence saved')
+      showToast('Geofence saved')
       qc.invalidateQueries({ queryKey: ['tc-geofence'] })
     },
-    onError: (e) => toast.error(getApiError(e, 'Failed to save geofence')),
+    onError: (e) => showErrorToast(getApiError(e, 'Failed to save geofence')),
   })
 
   const handleEnableGeofence = () => {
@@ -101,14 +101,14 @@ export default function Timesheet() {
     const lng = parseFloat(geoLng)
     const radius = parseFloat(geoRadius)
     if (isNaN(lat) || isNaN(lng) || isNaN(radius)) {
-      toast.error('Please enter valid coordinates and radius')
+      showErrorToast('Please enter valid coordinates and radius')
       return
     }
     setGeofenceMut.mutate({ enabled: true, latitude: lat, longitude: lng, radius_meters: radius })
   }
 
   const handleUseMyLocation = () => {
-    if (!navigator.geolocation) { toast.error('Geolocation not supported'); return }
+    if (!navigator.geolocation) { showErrorToast('Geolocation not supported'); return }
     setGeoUseMyLoc(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -116,7 +116,7 @@ export default function Timesheet() {
         setGeoLng(pos.coords.longitude.toFixed(6))
         setGeoUseMyLoc(false)
       },
-      () => { toast.error('Location access denied'); setGeoUseMyLoc(false) },
+      () => { showErrorToast('Location access denied'); setGeoUseMyLoc(false) },
       { timeout: 10_000 }
     )
   }

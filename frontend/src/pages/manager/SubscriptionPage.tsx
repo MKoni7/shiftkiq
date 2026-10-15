@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { CreditCard, Check, Crown, ExternalLink, AlertTriangle } from 'lucide-react'
-import toast from 'react-hot-toast'
+import { CreditCard, Check, Crown, ExternalLink, AlertTriangle, Info } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { getSubscription, getPlans, createCheckout, createPortalSession } from '../../api/subscription'
 import type { SubscriptionPlan } from '../../types'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const PLAN_ORDER = ['standard', 'enterprise']
 
@@ -37,7 +37,7 @@ export default function SubscriptionPage() {
     onSuccess: (data) => {
       window.location.href = data.checkout_url
     },
-    onError: () => toast.error('Failed to create checkout session'),
+    onError: () => showErrorToast('Failed to create checkout session'),
   })
 
   const portalMutation = useMutation({
@@ -45,15 +45,15 @@ export default function SubscriptionPage() {
     onSuccess: (data) => {
       window.location.href = data.portal_url
     },
-    onError: () => toast.error('Failed to open billing portal'),
+    onError: () => showErrorToast('Failed to open billing portal'),
   })
 
   useEffect(() => {
     if (searchParams.get('success') === 'true') {
-      toast.success('Subscription activated successfully!')
+      showToast('Subscription activated successfully!')
       refetch()
     } else if (searchParams.get('canceled') === 'true') {
-      toast('Checkout was canceled', { icon: '⚠️' })
+      showToast('Checkout was cancelled', { icon: Info })
     }
   }, [searchParams, refetch])
 

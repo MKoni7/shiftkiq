@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
 import { Eye, EyeOff } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
 import type { LoginPayload } from '../../types'
+import { showErrorToast } from '../../lib/toast'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -26,7 +26,7 @@ export default function LoginPage() {
       const dest = token.role === 'admin' ? '/admin/dashboard' : (token.role === 'manager' || token.role === 'owner') ? '/manager/dashboard' : '/worker/dashboard'
       navigate(dest)
     } catch (err: unknown) {
-      toast.error(getApiError(err, 'Login failed'))
+      showErrorToast(getApiError(err, 'Login failed'))
     } finally {
       setLoading(false)
     }

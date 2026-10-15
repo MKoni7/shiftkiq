@@ -4,12 +4,12 @@ import {
   Search, Users, Building2, ChevronLeft, ChevronRight, Eye,
   UserX, UserCheck, KeyRound, Mail, Shield,
 } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { adminApi, type AdminSearchUser } from '../../api/admin'
 import { useAuthStore } from '../../store/authStore'
 import { useNavigate } from 'react-router-dom'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const ROLE_BADGES: Record<string, string> = {
   owner: 'bg-amber-100 text-amber-700',
@@ -66,9 +66,9 @@ export default function UserSearch() {
       adminApi.updateUserRole(userId, role),
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['admin-user-search'] })
-      toast.success(`Role updated to ${vars.role}`)
+      showToast(`Role updated to ${vars.role}`)
     },
-    onError: () => toast.error('Failed to update role'),
+    onError: () => showErrorToast('Failed to update role'),
   })
 
   const handleImpersonate = async (user: AdminSearchUser) => {

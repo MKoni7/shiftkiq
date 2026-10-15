@@ -7,8 +7,8 @@ import { swapApi } from '../../api/swap'
 import { getApiError } from '../../lib/utils'
 import { formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function OpenShifts() {
   const qc = useQueryClient()
@@ -22,20 +22,20 @@ export default function OpenShifts() {
 
   const claimMutation = useMutation({
     mutationFn: (id: string) => shiftsApi.claim(id),
-    onSuccess: () => { toast.success('Shift claimed!'); qc.invalidateQueries({ queryKey: ['shifts-open'] }) },
-    onError: (err: unknown) => toast.error(getApiError(err, 'Could not claim shift')),
+    onSuccess: () => { showToast('Shift claimed!'); qc.invalidateQueries({ queryKey: ['shifts-open'] }) },
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Could not claim shift')),
   })
 
   const bidMutation = useMutation({
     mutationFn: ({ shiftId, message }: { shiftId: string; message: string }) =>
       swapApi.placeBid({ shift_id: shiftId, message }),
     onSuccess: (r) => {
-      toast.success(r.outcome === 'approved' ? 'It’s yours — the shift is on your schedule' : 'Sent to your manager for a quick OK')
+      showToast(r.outcome === 'approved' ? 'It’s yours — the shift is on your schedule' : 'Sent to your manager for a quick OK')
       qc.invalidateQueries({ queryKey: ['shifts-open'] })
       setBidShift(null)
       setBidMessage('')
     },
-    onError: (err: unknown) => toast.error(getApiError(err, 'Could not place bid')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Could not place bid')),
   })
 
   if (isLoading) return <PageLoader />

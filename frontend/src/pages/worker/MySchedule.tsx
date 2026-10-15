@@ -5,8 +5,8 @@ import { ChevronLeft, ChevronRight, ClipboardEdit } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, formatTime, DAY_SHORT } from '../../lib/utils'
-import toast from 'react-hot-toast'
 import { Modal, StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function MySchedule() {
   const { user } = useAuthStore()
@@ -40,8 +40,8 @@ export default function MySchedule() {
 
   const submitHandover = useMutation({
     mutationFn: ({ id, notes }: { id: string; notes: string }) => shiftsApi.submitHandover(id, notes),
-    onSuccess: () => { toast.success('Handover notes saved'); qc.invalidateQueries({ queryKey: ['shifts'] }); setHandoverShift(null) },
-    onError: () => toast.error('Failed to save handover notes'),
+    onSuccess: () => { showToast('Handover notes saved'); qc.invalidateQueries({ queryKey: ['shifts'] }); setHandoverShift(null) },
+    onError: () => showErrorToast('Failed to save handover notes'),
   })
 
   const myShifts = shifts.filter((s) => s.assigned_to === user?.id)

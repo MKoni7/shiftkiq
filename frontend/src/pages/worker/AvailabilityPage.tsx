@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, parseISO } from 'date-fns'
 import { CalendarDays, CalendarX, CheckCircle2, Clock, Pencil, Plus, Trash2, AlertTriangle } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { availabilityApi } from '../../api/availability'
 import type { AvailabilityPeriod, Impact, PeriodInput } from '../../api/availability'
 import { errorMessage } from '../../api/schedule'
 import { DAY_NAMES } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const HOURS = Array.from({ length: 24 }, (_, i) => `${i.toString().padStart(2, '0')}:00`).concat(['23:59'])
 const NAME_PRESETS = ['Fall term', 'Winter term', 'Summer', 'Exam season', 'Ongoing']
@@ -111,34 +111,34 @@ export default function AvailabilityPage() {
         ? availabilityApi.updatePeriod(editing.id, payload())
         : availabilityApi.createPeriod(payload()),
     onSuccess: (res) => {
-      toast.success(res.notice ?? 'Availability saved')
+      showToast(res.notice ?? 'Availability saved')
       setLastImpact(res.impact)
       setEditing(null)
       refresh()
     },
-    onError: (e) => toast.error(errorMessage(e, 'Could not save availability')),
+    onError: (e) => showErrorToast(errorMessage(e, 'Could not save availability')),
   })
 
   const deleteMut = useMutation({
     mutationFn: availabilityApi.deletePeriod,
-    onSuccess: (res) => { toast.success(res.notice ?? 'Removed'); setLastImpact(res.impact); refresh() },
-    onError: (e) => toast.error(errorMessage(e, 'Could not remove')),
+    onSuccess: (res) => { showToast(res.notice ?? 'Removed'); setLastImpact(res.impact); refresh() },
+    onError: (e) => showErrorToast(errorMessage(e, 'Could not remove')),
   })
 
   const addExceptionMut = useMutation({
     mutationFn: () => availabilityApi.createException({ start_date: xStart, end_date: xEnd || xStart, reason: xReason || undefined }),
     onSuccess: (res) => {
-      toast.success('Saved — you won’t be scheduled those days')
+      showToast('Saved — you won’t be scheduled those days')
       setLastImpact(res.impact)
       setXStart(''); setXEnd(''); setXReason('')
       refresh()
     },
-    onError: (e) => toast.error(errorMessage(e, 'Could not save')),
+    onError: (e) => showErrorToast(errorMessage(e, 'Could not save')),
   })
 
   const deleteExceptionMut = useMutation({
     mutationFn: availabilityApi.deleteException,
-    onSuccess: () => { toast.success('Removed'); refresh() },
+    onSuccess: () => { showToast('Removed'); refresh() },
   })
 
   if (isLoading || !data) return <PageLoader />

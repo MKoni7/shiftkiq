@@ -5,8 +5,8 @@ import { format, addDays } from 'date-fns'
 import { availabilityApi } from '../../api/availability'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, DAY_NAMES } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface AvailSlot {
   id: string
@@ -60,10 +60,10 @@ export default function TeamAvailability() {
       availabilityApi.managerSubmit(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['org-availability'] })
-      toast.success('Availability updated')
+      showToast('Availability updated')
       setEditWorker(null)
     },
-    onError: () => toast.error('Failed to save'),
+    onError: () => showErrorToast('Failed to save'),
   })
 
   const prevWeek = () => setWeekStart((d) => addDays(d, -7))
@@ -136,7 +136,7 @@ export default function TeamAvailability() {
     }
     setCopiedSlots(base)
     setCopiedFrom(workerName)
-    toast.success(`Copied ${workerName}'s availability`)
+    showToast(`Copied ${workerName}'s availability`)
   }
 
   const pasteSlots = () => {

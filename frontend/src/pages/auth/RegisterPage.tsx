@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
 import { Zap, Building2, User } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { useAuthStore } from '../../store/authStore'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 type TabType = 'manager' | 'worker'
 
@@ -41,10 +41,10 @@ export default function RegisterPage() {
       setAuth(token.access_token, null as any)
       const me = await authApi.getMe()
       setAuth(token.access_token, { ...me, role: 'owner' })
-      toast.success(`Welcome, ${token.full_name}! Organisation created.`)
+      showToast(`Welcome, ${token.full_name}! Organisation created.`)
       navigate('/manager/dashboard')
     } catch (err: unknown) {
-      toast.error(getApiError(err, 'Registration failed'))
+      showErrorToast(getApiError(err, 'Registration failed'))
     } finally {
       setLoading(false)
     }
@@ -57,10 +57,10 @@ export default function RegisterPage() {
       setAuth(token.access_token, null as any)
       const me = await authApi.getMe()
       setAuth(token.access_token, { ...me, role: 'worker' })
-      toast.success(`Welcome, ${token.full_name}!`)
+      showToast(`Welcome, ${token.full_name}!`)
       navigate('/worker/dashboard')
     } catch (err: unknown) {
-      toast.error(getApiError(err, 'Registration failed'))
+      showErrorToast(getApiError(err, 'Registration failed'))
     } finally {
       setLoading(false)
     }

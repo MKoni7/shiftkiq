@@ -21,13 +21,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <QueryClientProvider client={queryClient}>
         <App />
-        <Toaster
-          position="top-right"
-          toastOptions={{
-            duration: 4000,
-            style: { fontFamily: 'inherit', fontSize: '14px' },
-          }}
-        />
+        {/* Design-system Toasts (lib/toast.tsx), bottom centre, clear of the phone TabBar */}
+        <Toaster position="bottom-center" containerStyle={{ bottom: 88 }} />
       </QueryClientProvider>
     </BrowserRouter>
   </React.StrictMode>,

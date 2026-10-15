@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Zap, ArrowLeft, Mail } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
+import { showErrorToast } from '../../lib/toast'
 
 export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false)
@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
       await authApi.forgotPassword(data.email)
       setSent(true)
     } catch (err: unknown) {
-      toast.error(getApiError(err, 'Something went wrong'))
+      showErrorToast(getApiError(err, 'Something went wrong'))
     } finally {
       setLoading(false)
     }

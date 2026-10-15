@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeftRight, CalendarClock, Scale, Save } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { rulesApi, errorMessage } from '../../api/schedule'
 import type { SchedulingSettings } from '../../api/schedule'
 import { PageLoader } from '../../components/common/LoadingSpinner'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
@@ -33,8 +33,8 @@ export default function SchedulingRules() {
         excess_hours_agreement: form!.labour_rules.excess_hours_agreement,
       },
     }),
-    onSuccess: (d) => { qc.setQueryData(['scheduling-settings'], d); toast.success('Rules saved') },
-    onError: (e) => toast.error(errorMessage(e, 'Could not save')),
+    onSuccess: (d) => { qc.setQueryData(['scheduling-settings'], d); showToast('Rules saved') },
+    onError: (e) => showErrorToast(errorMessage(e, 'Could not save')),
   })
 
   if (isLoading || !form) return <PageLoader />

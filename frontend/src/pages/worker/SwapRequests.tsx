@@ -8,8 +8,8 @@ import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, formatTime, getApiError } from '../../lib/utils'
 import { addDays } from 'date-fns'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { Modal, StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function SwapRequests() {
   const { user } = useAuthStore()
@@ -46,17 +46,17 @@ export default function SwapRequests() {
   const respondMutation = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) => swapApi.respond(id, accept),
     onSuccess: (r, v) => {
-      toast.success(!v.accept ? 'Declined' : r.status === 'approved' ? 'Done — the shift is yours' : 'Accepted — waiting for your manager')
+      showToast(!v.accept ? 'Declined' : r.status === 'approved' ? 'Done — the shift is yours' : 'Accepted — waiting for your manager')
       qc.invalidateQueries({ queryKey: ['incoming-swaps'] })
       qc.invalidateQueries({ queryKey: ['shifts'] })
     },
-    onError: (err: unknown) => toast.error(getApiError(err, 'Could not respond')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Could not respond')),
   })
 
   const requestMutation = useMutation({
     mutationFn: () => swapApi.requestSwap({ shift_id: selectedShiftId, reason, target_worker_id: target || undefined }),
     onSuccess: (r) => {
-      toast.success(
+      showToast(
         target
           ? 'Request sent — we’ll let you know when they answer'
           : r.notified_count > 0
@@ -70,7 +70,7 @@ export default function SwapRequests() {
       setReason('')
       setTarget('')
     },
-    onError: (err: unknown) => toast.error(getApiError(err, 'Could not submit request')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Could not submit request')),
   })
 
   if (isLoading) return <PageLoader />

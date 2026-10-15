@@ -5,7 +5,6 @@ import { shiftsApi } from '../../api/shifts'
 import { workerTypesApi } from '../../api/workerTypes'
 import { rolesApi } from '../../api/roles'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { DAY_NAMES, getApiError, TIME_OPTIONS, formatTimeOption } from '../../lib/utils'
 import { coverageGaps, templateOverlap } from '../../lib/templateOverlap'
@@ -13,6 +12,7 @@ import { rulesApi } from '../../api/schedule'
 import StoreHoursCard from '../../components/schedule/StoreHoursCard'
 import { Callout, Modal } from '../../ui'
 import type { WorkerType, ShiftTemplate, CustomRole } from '../../types'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface TmplForm {
   name: string
@@ -67,7 +67,7 @@ export default function ShiftTemplates() {
 
   const deleteMut = useMutation({
     mutationFn: shiftsApi.deleteTemplate,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); toast.success('Template deleted') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['templates'] }); showToast('Template deleted') },
   })
 
   const updateMut = useMutation({
@@ -75,7 +75,7 @@ export default function ShiftTemplates() {
       shiftsApi.updateTemplate(id, payload as Partial<ShiftTemplate>),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['templates'] })
-      toast.success('Template updated')
+      showToast('Template updated')
       setEditingTemplate(null)
     },
     onError: (e) => setEditError(getApiError(e, "Couldn't save this template")),
@@ -107,8 +107,8 @@ export default function ShiftTemplates() {
 
   // -- Create: one template per selected day, with all slots embedded --
   const onSubmit = async (d: TmplForm) => {
-    if (selectedDays.length === 0) { toast.error('Pick at least one day'); return }
-    if (slots.length === 0) { toast.error('Add at least one worker type'); return }
+    if (selectedDays.length === 0) { showErrorToast('Pick at least one day'); return }
+    if (slots.length === 0) { showErrorToast('Add at least one worker type'); return }
     // Check every selected day first so a clash doesn't leave the week half-created.
     for (const day of selectedDays) {
       const clash = templateOverlap(templates, day, d.start_time, d.end_time)
@@ -130,7 +130,7 @@ export default function ShiftTemplates() {
         } as unknown as Partial<ShiftTemplate>)
       }
       qc.invalidateQueries({ queryKey: ['templates'] })
-      toast.success(`Created template for ${selectedDays.length} day${selectedDays.length !== 1 ? 's' : ''}`)
+      showToast(`Created template for ${selectedDays.length} day${selectedDays.length !== 1 ? 's' : ''}`)
       setShowAdd(false)
       reset()
       setSelectedDays([])
@@ -166,7 +166,7 @@ export default function ShiftTemplates() {
 
   const onEditSubmit = (d: EditForm) => {
     if (!editingTemplate) return
-    if (editSlots.length === 0) { toast.error('Add at least one worker type'); return }
+    if (editSlots.length === 0) { showErrorToast('Add at least one worker type'); return }
     const clash = templateOverlap(templates, Number(d.day_of_week), d.start_time, d.end_time, editingTemplate.id)
     if (clash) { setEditError(clash); return }
     setEditError(null)
@@ -203,7 +203,7 @@ export default function ShiftTemplates() {
         })),
       } as unknown as Partial<ShiftTemplate>)
       qc.invalidateQueries({ queryKey: ['templates'] })
-      toast.success('Template copied')
+      showToast('Template copied')
     } catch (e) { setCopyError(getApiError(e, 'Copy failed')) }
   }
 

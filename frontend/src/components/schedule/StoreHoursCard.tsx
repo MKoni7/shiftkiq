@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Clock, Save } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { rulesApi, type SchedulingSettings, type StoreHours } from '../../api/schedule'
 import { DAY_NAMES, TIME_OPTIONS, formatTimeOption, getApiError } from '../../lib/utils'
 import { Callout } from '../../ui'
+import { showToast } from '../../lib/toast'
 
 interface Row {
   closed: boolean
@@ -34,7 +34,7 @@ export default function StoreHoursCard({ hours }: { hours: StoreHours | undefine
     onSuccess: (data) => {
       qc.setQueryData<SchedulingSettings>(['scheduling-settings'], data)
       setError(null)
-      toast.success('Store hours saved')
+      showToast('Store hours saved')
     },
     onError: (e) => setError(getApiError(e, "Couldn't save store hours")),
   })

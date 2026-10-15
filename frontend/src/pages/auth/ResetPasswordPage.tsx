@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { Zap, Eye, EyeOff, CheckCircle } from 'lucide-react'
 import { authApi } from '../../api/auth'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
+import { showErrorToast } from '../../lib/toast'
 
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
@@ -15,13 +15,13 @@ export default function ResetPasswordPage() {
   const { register, handleSubmit, watch, formState: { errors } } = useForm<{ password: string; confirm: string }>()
 
   const onSubmit = async (data: { password: string }) => {
-    if (!token) { toast.error('Missing reset token'); return }
+    if (!token) { showErrorToast('Missing reset token'); return }
     setLoading(true)
     try {
       await authApi.resetPassword(token, data.password)
       setDone(true)
     } catch (err: unknown) {
-      toast.error(getApiError(err, 'Reset failed — link may be expired'))
+      showErrorToast(getApiError(err, 'Reset failed — link may be expired'))
     } finally {
       setLoading(false)
     }

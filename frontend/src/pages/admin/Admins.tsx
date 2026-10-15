@@ -4,8 +4,8 @@ import { Shield, Plus, X } from 'lucide-react'
 import { adminApi, AdminAccount } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useAuthStore } from '../../store/authStore'
-import toast from 'react-hot-toast'
 import { getApiError } from '../../lib/utils'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function Admins() {
   const queryClient = useQueryClient()
@@ -21,19 +21,19 @@ export default function Admins() {
     mutationFn: adminApi.createAdmin,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-admins'] })
-      toast.success('Admin account created')
+      showToast('Admin account created')
       setShowCreate(false)
     },
-    onError: (err: any) => toast.error(getApiError(err, 'Failed to create admin')),
+    onError: (err: any) => showErrorToast(getApiError(err, 'Failed to create admin')),
   })
 
   const toggleMut = useMutation({
     mutationFn: adminApi.toggleAdmin,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-admins'] })
-      toast.success('Admin status updated')
+      showToast('Admin status updated')
     },
-    onError: (err: any) => toast.error(getApiError(err, 'Failed to update admin')),
+    onError: (err: any) => showErrorToast(getApiError(err, 'Failed to update admin')),
   })
 
   if (isLoading) return <PageLoader />

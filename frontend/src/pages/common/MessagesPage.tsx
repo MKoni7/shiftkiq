@@ -7,8 +7,8 @@ import { usersApi } from '../../api/users'
 import { useAuthStore } from '../../store/authStore'
 import { useMessageStore } from '../../store/messageStore'
 import type { ConversationItem, MessageItem, User } from '../../types'
-import toast from 'react-hot-toast'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const isManager = (role: string) => ['manager', 'owner', 'admin'].includes(role)
 
@@ -211,7 +211,7 @@ function ChatView({
       refetchMessages()
       onMessageSent()
     },
-    onError: () => toast.error('Failed to send message'),
+    onError: () => showErrorToast('Failed to send message'),
   })
 
   useEffect(() => {
@@ -345,14 +345,14 @@ function GroupMembersModal({
 
   const addMutation = useMutation({
     mutationFn: (userIds: string[]) => messagesApi.addParticipants(conversation.id, userIds),
-    onSuccess: () => { onUpdated(); setShowAddUser(false); setAddSearch(''); toast.success('Added') },
-    onError: () => toast.error('Failed to add participant'),
+    onSuccess: () => { onUpdated(); setShowAddUser(false); setAddSearch(''); showToast('Added') },
+    onError: () => showErrorToast('Failed to add participant'),
   })
 
   const removeMutation = useMutation({
     mutationFn: (userId: string) => messagesApi.removeParticipant(conversation.id, userId),
-    onSuccess: () => { onUpdated(); toast.success('Removed') },
-    onError: () => toast.error('Failed to remove participant'),
+    onSuccess: () => { onUpdated(); showToast('Removed') },
+    onError: () => showErrorToast('Failed to remove participant'),
   })
 
   const participantIds = new Set(conversation.participants.map((p) => p.user_id))
@@ -526,7 +526,7 @@ function NewConversationModal({
       setSearch('')
       onCreated(conv.id)
     },
-    onError: () => toast.error('Failed to create conversation'),
+    onError: () => showErrorToast('Failed to create conversation'),
   })
 
   const filteredUsers = users.filter((u) => {

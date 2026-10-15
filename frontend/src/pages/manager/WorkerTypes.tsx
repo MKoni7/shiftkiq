@@ -3,10 +3,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, Trash2, Tag } from 'lucide-react'
 import { workerTypesApi } from '../../api/workerTypes'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import type { WorkerType } from '../../types'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface WTForm {
   name: string
@@ -34,24 +34,24 @@ export default function WorkerTypes() {
       workerTypesApi.create(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['worker-types'] })
-      toast.success('Worker type created')
+      showToast('Worker type created')
       setQuickName('')
       setQuickColor(PRESET_COLORS[Math.floor(Math.random() * PRESET_COLORS.length)])
       nameRef.current?.focus()
     },
-    onError: () => toast.error('Failed'),
+    onError: () => showErrorToast('Failed'),
   })
 
   const updateMut = useMutation({
     mutationFn: ({ id, d }: { id: string; d: WTForm }) =>
       workerTypesApi.update(id, { ...d, required_skills: d.required_skills.split(',').map((s) => s.trim()).filter(Boolean) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['worker-types'] }); toast.success('Updated'); setEditing(null) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['worker-types'] }); showToast('Updated'); setEditing(null) },
   })
 
   const deleteMut = useMutation({
     mutationFn: workerTypesApi.remove,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['worker-types'] }); toast.success('Deleted') },
-    onError: () => toast.error('Cannot delete — workers are assigned to this type'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['worker-types'] }); showToast('Deleted') },
+    onError: () => showErrorToast('Cannot delete — workers are assigned to this type'),
   })
 
   const openEdit = (wt: WorkerType) => {

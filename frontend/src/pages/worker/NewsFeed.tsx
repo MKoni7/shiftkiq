@@ -5,7 +5,7 @@ import { MessageSquare, Pin, Send, Trash2 } from 'lucide-react'
 import { newsApi, NewsPost } from '../../api/news'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useAuthStore } from '../../store/authStore'
-import toast from 'react-hot-toast'
+import { showErrorToast } from '../../lib/toast'
 
 function CommentSection({ post }: { post: NewsPost }) {
   const qc = useQueryClient()
@@ -26,7 +26,7 @@ function CommentSection({ post }: { post: NewsPost }) {
       qc.invalidateQueries({ queryKey: ['news'] })
       setCommentText('')
     },
-    onError: () => toast.error('Failed to post comment'),
+    onError: () => showErrorToast('Failed to post comment'),
   })
 
   const deleteMut = useMutation({
@@ -35,7 +35,7 @@ function CommentSection({ post }: { post: NewsPost }) {
       qc.invalidateQueries({ queryKey: ['news-comments', post.id] })
       qc.invalidateQueries({ queryKey: ['news'] })
     },
-    onError: () => toast.error('Failed to delete comment'),
+    onError: () => showErrorToast('Failed to delete comment'),
   })
 
   const handleSubmit = (e: React.FormEvent) => {

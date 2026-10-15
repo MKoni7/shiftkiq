@@ -10,8 +10,8 @@ import { useNotificationStore } from '../../store/notificationStore'
 import { getMondayOfWeek, toISODateString, formatTime, getApiError } from '../../lib/utils'
 import AnnouncementBanner from '../../components/common/AnnouncementBanner'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { StatCard, StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function WorkerDashboard() {
   const { user } = useAuthStore()
@@ -43,12 +43,12 @@ export default function WorkerDashboard() {
   const callOutMut = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) => shiftsApi.callOut(id, reason),
     onSuccess: () => {
-      toast.success('Call-out submitted — your manager has been notified')
+      showToast('Call-out submitted — your manager has been notified')
       setCallOutShift(null)
       setCallOutReason('Sick')
       qc.invalidateQueries({ queryKey: ['shifts'] })
     },
-    onError: (e) => toast.error(getApiError(e, 'Call-out failed')),
+    onError: (e) => showErrorToast(getApiError(e, 'Call-out failed')),
   })
 
   if (isLoading) return <PageLoader />

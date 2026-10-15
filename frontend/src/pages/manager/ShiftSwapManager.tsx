@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { CheckCircle, XCircle, CheckCheck } from 'lucide-react'
 import { swapApi } from '../../api/swap'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function ShiftSwapManager() {
   const qc = useQueryClient()
@@ -19,8 +19,8 @@ export default function ShiftSwapManager() {
   const reviewMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       swapApi.reviewSwap(id, { status }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['swaps'] }); toast.success('Swap reviewed') },
-    onError: () => toast.error('Failed'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['swaps'] }); showToast('Swap reviewed') },
+    onError: () => showErrorToast('Failed'),
   })
 
   const approveAll = async () => {
@@ -32,8 +32,8 @@ export default function ShiftSwapManager() {
         await swapApi.reviewSwap(req.id, { status: 'approved' })
       }
       qc.invalidateQueries({ queryKey: ['swaps'] })
-      toast.success(`Approved all ${pending.length} request${pending.length !== 1 ? 's' : ''}`)
-    } catch { toast.error('Some approvals failed') }
+      showToast(`Approved all ${pending.length} request${pending.length !== 1 ? 's' : ''}`)
+    } catch { showErrorToast('Some approvals failed') }
     setBulkLoading(false)
   }
 

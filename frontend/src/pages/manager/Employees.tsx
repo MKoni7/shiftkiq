@@ -7,11 +7,11 @@ import { rolesApi } from '../../api/roles'
 import { rulesApi } from '../../api/schedule'
 import { getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
 import type { User, WorkerType } from '../../types'
 import { Badge, Modal, RoleDot, StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const ROLE_COLORS = [
   '#6366f1', '#8b5cf6', '#ec4899', '#ef4444',
@@ -62,8 +62,8 @@ export default function Employees() {
       role: d.role as User['role'],
       custom_role_id: d.custom_role_id || undefined,
     }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); toast.success('Employee added'); setShowAdd(false); reset() },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed')),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); showToast('Employee added'); setShowAdd(false); reset() },
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed')),
   })
 
   const updateMut = useMutation({
@@ -76,13 +76,13 @@ export default function Employees() {
       if (clean.custom_role_id === '') clean.custom_role_id = null
       return usersApi.update(id, clean)
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); toast.success('Updated'); setEditing(null) },
-    onError: () => toast.error('Update failed'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); showToast('Updated'); setEditing(null) },
+    onError: () => showErrorToast('Update failed'),
   })
 
   const deactivateMut = useMutation({
     mutationFn: usersApi.deactivate,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); toast.success('Employee deactivated') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['users'] }); showToast('Employee deactivated') },
   })
 
   const createRoleMut = useMutation({
@@ -93,9 +93,9 @@ export default function Employees() {
       setNewRoleName('')
       setNewRoleColor(ROLE_COLORS[0])
       setShowNewRole(false)
-      toast.success(`Role "${role.name}" created`)
+      showToast(`Role "${role.name}" created`)
     },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to create role')),
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to create role')),
   })
 
   const filtered = users.filter((u) =>

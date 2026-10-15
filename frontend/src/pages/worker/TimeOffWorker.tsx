@@ -5,8 +5,8 @@ import { PlusCircle } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { getApiError } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { Modal, StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function TimeOffWorker() {
   const qc = useQueryClient()
@@ -21,12 +21,12 @@ export default function TimeOffWorker() {
   const createMutation = useMutation({
     mutationFn: () => timeOffApi.create({ start_date: form.start_date, end_date: form.end_date, reason: form.reason }),
     onSuccess: () => {
-      toast.success('Request submitted')
+      showToast('Request submitted')
       qc.invalidateQueries({ queryKey: ['time-off-my'] })
       setShowForm(false)
       setForm({ start_date: '', end_date: '', reason: '' })
     },
-    onError: (err: unknown) => toast.error(getApiError(err, 'Could not submit request')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Could not submit request')),
   })
 
   if (isLoading) return <PageLoader />

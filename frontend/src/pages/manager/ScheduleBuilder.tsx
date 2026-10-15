@@ -12,10 +12,10 @@ import ComplianceBadge from '../../components/schedule/ComplianceBadge'
 import PeopleRoster from '../../components/schedule/PeopleRoster'
 import { getMondayOfWeek, toISODateString, DAY_SHORT, formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import type { WorkerType, AlgorithmResult } from '../../types'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface ShiftForm {
   title: string
@@ -125,7 +125,7 @@ export default function ScheduleBuilder() {
       qc.invalidateQueries({ queryKey: ['shifts'] })
       qc.invalidateQueries({ queryKey: ['holidays-check'] })
       setHolidayAction(null)
-      toast.success(`${h.name} marked as closed`)
+      showToast(`${h.name} marked as closed`)
     },
   })
 
@@ -136,14 +136,14 @@ export default function ScheduleBuilder() {
     onSuccess: (_, { holiday, open, close }) => {
       qc.invalidateQueries({ queryKey: ['holidays-check'] })
       setHolidayAction(null)
-      toast.success(`${holiday.name}: custom hours ${open} – ${close}`)
+      showToast(`${holiday.name}: custom hours ${open} – ${close}`)
     },
   })
 
   const createMut = useMutation({
     mutationFn: shiftsApi.create,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); toast.success('Shift added'); setShowAdd(false); reset() },
-    onError: () => toast.error('Failed to create shift'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); showToast('Shift added'); setShowAdd(false); reset() },
+    onError: () => showErrorToast('Failed to create shift'),
   })
 
   const templateMut = useMutation({
@@ -151,9 +151,9 @@ export default function ScheduleBuilder() {
     onSuccess: (d) => {
       setManuallyCleared(true)
       qc.invalidateQueries({ queryKey: ['shifts'] })
-      toast.success(`${d.shifts_created} shifts generated from templates`)
+      showToast(`${d.shifts_created} shifts generated from templates`)
     },
-    onError: () => toast.error('No templates found — create templates first'),
+    onError: () => showErrorToast('No templates found — create templates first'),
   })
 
   const runAlgoMut = useMutation({
@@ -164,25 +164,25 @@ export default function ScheduleBuilder() {
       setConfirmReplacePublished(false)
       qc.invalidateQueries({ queryKey: ['shifts'] })
       qc.invalidateQueries({ queryKey: ['compliance'] })
-      toast.success(`Schedule built — ${data.stats.coverage_pct}% of open spots filled`)
+      showToast(`Schedule built — ${data.stats.coverage_pct}% of open spots filled`)
     },
     onError: (e: unknown) => {
       if ((e as { response?: { status?: number } })?.response?.status === 409) {
         setConfirmReplacePublished(true)
         return
       }
-      toast.error(errorMessage(e, 'Could not build the schedule — do you have shift templates and staff set up?'))
+      showErrorToast(errorMessage(e, 'Could not build the schedule — do you have shift templates and staff set up?'))
     },
   })
 
   const publishMut = useMutation({
     mutationFn: (id: string) => scheduleApi.publish(id),
-    onSuccess: () => toast.success('Schedule published! Workers have been notified.'),
-    onError: () => toast.error('Failed to publish'),
+    onSuccess: () => showToast('Schedule published! Workers have been notified.'),
+    onError: () => showErrorToast('Failed to publish'),
   })
 
   const handleRunAI = async (replacePublished = false) => {
-    if (!selectedAlgo) { toast.error('Select an algorithm first'); return }
+    if (!selectedAlgo) { showErrorToast('Select an algorithm first'); return }
     const params: Record<string, unknown> = {
       allow_overtime: allowOvertime,
       allow_same_day_double: allowSameDayDouble,
@@ -206,25 +206,25 @@ export default function ScheduleBuilder() {
     onSuccess: (d) => {
       setManuallyCleared(true)
       qc.invalidateQueries({ queryKey: ['shifts'] })
-      toast.success(`Deleted ${d.deleted} shift${d.deleted !== 1 ? 's' : ''}`)
+      showToast(`Deleted ${d.deleted} shift${d.deleted !== 1 ? 's' : ''}`)
       setShowDeleteConfirm(false)
     },
-    onError: () => toast.error('Failed to delete shifts'),
+    onError: () => showErrorToast('Failed to delete shifts'),
   })
 
   const deleteMut = useMutation({
     mutationFn: shiftsApi.remove,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); toast.success('Shift removed') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); showToast('Shift removed') },
   })
 
   const unassignMut = useMutation({
     mutationFn: (id: string) => shiftsApi.openForPickup(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); toast.success('Shift opened for pickup') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); showToast('Shift opened for pickup') },
   })
 
   const sickCallMut = useMutation({
     mutationFn: (id: string) => shiftsApi.sickCall(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); toast.success('Sick call logged — workers notified') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['shifts'] }); showToast('Sick call logged — workers notified') },
   })
 
   const navStep = viewRange === '1m' ? 'month' : viewRange === '2w' ? 14 : 7
@@ -251,7 +251,7 @@ export default function ScheduleBuilder() {
   // Copy all shifts from one day to another
   const copyDay = useCallback(async (sourceDate: string, targetDate: string) => {
     const dayShifts = shifts.filter((s) => s.date === sourceDate)
-    if (dayShifts.length === 0) { toast.error('No shifts to copy'); return }
+    if (dayShifts.length === 0) { showErrorToast('No shifts to copy'); return }
     const targetShifts = shifts.filter((s) => s.date === targetDate)
     let created = 0, updated = 0
     for (const s of dayShifts) {
@@ -278,7 +278,7 @@ export default function ScheduleBuilder() {
     }
     qc.invalidateQueries({ queryKey: ['shifts'] })
     const parts = [created > 0 && `${created} created`, updated > 0 && `${updated} updated`].filter(Boolean).join(', ')
-    toast.success(`Copied ${dayShifts.length} shift${dayShifts.length !== 1 ? 's' : ''} (${parts})`)
+    showToast(`Copied ${dayShifts.length} shift${dayShifts.length !== 1 ? 's' : ''} (${parts})`)
   }, [shifts, qc])
 
   // Copy previous week's shifts to current week
@@ -286,7 +286,7 @@ export default function ScheduleBuilder() {
     const prevStart = addDays(weekStart, -7)
     const prevEnd = addDays(prevStart, 6)
     const prevShifts = await shiftsApi.list({ week_start: toISODateString(prevStart), week_end: toISODateString(prevEnd) })
-    if (prevShifts.length === 0) { toast.error('No shifts last week to copy'); return }
+    if (prevShifts.length === 0) { showErrorToast('No shifts last week to copy'); return }
     // load current week's shifts for upsert matching
     const curShifts = await shiftsApi.list({ week_start: toISODateString(weekStart), week_end: toISODateString(addDays(weekStart, 6)) })
     let created = 0, updated = 0
@@ -318,7 +318,7 @@ export default function ScheduleBuilder() {
     }
     qc.invalidateQueries({ queryKey: ['shifts'] })
     const parts = [created > 0 && `${created} created`, updated > 0 && `${updated} updated`].filter(Boolean).join(', ')
-    toast.success(`Copied ${prevShifts.length} shift${prevShifts.length !== 1 ? 's' : ''} from last week (${parts})`)
+    showToast(`Copied ${prevShifts.length} shift${prevShifts.length !== 1 ? 's' : ''} from last week (${parts})`)
   }, [weekStart, qc])
 
   // ── Manual propagation: user clicks a button to fill empty weeks ──
@@ -330,10 +330,10 @@ export default function ScheduleBuilder() {
       if (res.propagated) {
         setAutoPropSource(res.source_week ?? null)
         qc.invalidateQueries({ queryKey: ['shifts'] })
-        toast.success(`Filled ${res.shifts_created} shifts from week of ${res.source_week}`)
+        showToast(`Filled ${res.shifts_created} shifts from week of ${res.source_week}`)
       }
     }).catch(() => {
-      toast.error('Nothing to propagate — no previous week found')
+      showErrorToast('Nothing to propagate — no previous week found')
     })
   }
 

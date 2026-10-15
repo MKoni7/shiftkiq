@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { CheckCircle, XCircle, Clock, CheckCheck } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import { StatusBadge } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function TimeOffManager() {
   const qc = useQueryClient()
@@ -19,8 +19,8 @@ export default function TimeOffManager() {
   const reviewMut = useMutation({
     mutationFn: ({ id, status, notes }: { id: string; status: string; notes?: string }) =>
       timeOffApi.review(id, { status, manager_notes: notes }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['time-off'] }); toast.success('Request reviewed') },
-    onError: () => toast.error('Failed to review'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['time-off'] }); showToast('Request reviewed') },
+    onError: () => showErrorToast('Failed to review'),
   })
 
   const approveAll = async () => {
@@ -32,8 +32,8 @@ export default function TimeOffManager() {
         await timeOffApi.review(req.id, { status: 'approved' })
       }
       qc.invalidateQueries({ queryKey: ['time-off'] })
-      toast.success(`Approved all ${pending.length} request${pending.length !== 1 ? 's' : ''}`)
-    } catch { toast.error('Some approvals failed') }
+      showToast(`Approved all ${pending.length} request${pending.length !== 1 ? 's' : ''}`)
+    } catch { showErrorToast('Some approvals failed') }
     setBulkLoading(false)
   }
 

@@ -7,7 +7,7 @@ import { shiftsApi } from '../../api/shifts'
 import { useAuthStore } from '../../store/authStore'
 import { getMondayOfWeek, toISODateString, getApiError, formatTime } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 function getPosition(): Promise<GeolocationPosition> {
   return new Promise((resolve, reject) =>
@@ -85,25 +85,25 @@ export default function TimeClock() {
       return timeClockApi.clockIn(selectedShift || undefined, undefined, lat, lng)
     },
     onSuccess: () => {
-      toast.success('Clocked in!')
+      showToast('Clocked in!')
       qc.invalidateQueries({ queryKey: ['time-clock-active'] })
       qc.invalidateQueries({ queryKey: ['time-clock-history'] })
     },
     onError: (e: unknown) => {
       const msg = e instanceof Error ? e.message : getApiError(e, 'Clock-in failed')
       setLocError(msg)
-      toast.error(msg)
+      showErrorToast(msg)
     },
   })
 
   const clockOutMut = useMutation({
     mutationFn: () => timeClockApi.clockOut(),
     onSuccess: () => {
-      toast.success('Clocked out!')
+      showToast('Clocked out!')
       qc.invalidateQueries({ queryKey: ['time-clock-active'] })
       qc.invalidateQueries({ queryKey: ['time-clock-history'] })
     },
-    onError: (e) => toast.error(getApiError(e, 'Clock-out failed')),
+    onError: (e) => showErrorToast(getApiError(e, 'Clock-out failed')),
   })
 
   if (loadingActive) return <PageLoader />

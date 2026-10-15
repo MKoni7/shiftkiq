@@ -4,8 +4,8 @@ import { format } from 'date-fns'
 import { Plus, Pencil, Trash2, CalendarHeart, RefreshCw, Globe, Download, Check } from 'lucide-react'
 import { holidaysApi } from '../../api/holidays'
 import type { Holiday, CountryInfo, CountryHolidayPreview } from '../../api/holidays'
-import toast from 'react-hot-toast'
 import { Modal } from '../../ui'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function Holidays() {
   const qc = useQueryClient()
@@ -28,19 +28,19 @@ export default function Holidays() {
 
   const createMut = useMutation({
     mutationFn: (payload: Partial<Holiday>) => holidaysApi.create(payload),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); toast.success('Holiday added'); closeForm() },
-    onError: () => toast.error('Failed to add holiday'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); showToast('Holiday added'); closeForm() },
+    onError: () => showErrorToast('Failed to add holiday'),
   })
 
   const updateMut = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<Holiday> }) => holidaysApi.update(id, payload),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); toast.success('Holiday updated'); closeForm() },
-    onError: () => toast.error('Failed to update holiday'),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); showToast('Holiday updated'); closeForm() },
+    onError: () => showErrorToast('Failed to update holiday'),
   })
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => holidaysApi.remove(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); toast.success('Holiday removed') },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['holidays'] }); showToast('Holiday removed') },
   })
 
   const openAdd = () => {
@@ -245,12 +245,12 @@ function CountryImportModal({
   const importMut = useMutation({
     mutationFn: () => holidaysApi.importCountry(selectedCountry, year),
     onSuccess: (data) => {
-      toast.success(`Imported ${data.length} holiday${data.length !== 1 ? 's' : ''}`)
+      showToast(`Imported ${data.length} holiday${data.length !== 1 ? 's' : ''}`)
       onImported()
       setSelectedCountry('')
       setPreview([])
     },
-    onError: () => toast.error('Import failed'),
+    onError: () => showErrorToast('Import failed'),
   })
 
   const handleCountryChange = async (code: string) => {

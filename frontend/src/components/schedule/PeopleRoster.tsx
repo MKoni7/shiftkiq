@@ -2,13 +2,13 @@ import { Fragment, useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, isSameDay } from 'date-fns'
 import { AlertTriangle, Plus, Thermometer, Trash2, UserX, X } from 'lucide-react'
-import toast from 'react-hot-toast'
 import { shiftsApi } from '../../api/shifts'
 import { usersApi } from '../../api/users'
 import { availabilityApi } from '../../api/availability'
 import { errorMessage } from '../../api/schedule'
 import { getMondayOfWeek, toISODateString } from '../../lib/utils'
 import type { Shift, User } from '../../types'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 /** "09:00:00" → "9a", "15:30:00" → "3:30p" */
 function t(s: string) {
@@ -147,20 +147,20 @@ export default function PeopleRoster({ days, shifts }: Props) {
 
   const assignMut = useMutation({
     mutationFn: ({ shiftId, userId }: { shiftId: string; userId: string }) => shiftsApi.addPerson(shiftId, userId),
-    onSuccess: () => { toast.success('Assigned'); setAssigning(null); refresh() },
-    onError: (e) => toast.error(errorMessage(e, 'Could not assign')),
+    onSuccess: () => { showToast('Assigned'); setAssigning(null); refresh() },
+    onError: (e) => showErrorToast(errorMessage(e, 'Could not assign')),
   })
   const pickupMut = useMutation({
     mutationFn: (id: string) => shiftsApi.openForPickup(id),
-    onSuccess: () => { toast.success('Opened for pickup — qualified staff notified'); setMenu(null); refresh() },
+    onSuccess: () => { showToast('Opened for pickup — qualified staff notified'); setMenu(null); refresh() },
   })
   const sickMut = useMutation({
     mutationFn: (id: string) => shiftsApi.sickCall(id),
-    onSuccess: () => { toast.success('Sick call logged'); setMenu(null); refresh() },
+    onSuccess: () => { showToast('Sick call logged'); setMenu(null); refresh() },
   })
   const removeMut = useMutation({
     mutationFn: (id: string) => shiftsApi.remove(id),
-    onSuccess: () => { toast.success('Shift removed'); setMenu(null); refresh() },
+    onSuccess: () => { showToast('Shift removed'); setMenu(null); refresh() },
   })
 
   const today = new Date()

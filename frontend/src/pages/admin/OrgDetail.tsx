@@ -5,11 +5,11 @@ import { ArrowLeft, PlusCircle, UserX, UserCheck, Eye, CreditCard, Gift, XCircle
 import { adminApi, type AdminOrgUser } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { getApiError } from '../../lib/utils'
-import toast from 'react-hot-toast'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
 import { Modal } from '../../ui'
 import { useConfirm } from '../../components/common/ConfirmDialog'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 interface UserForm {
   email: string
@@ -59,11 +59,11 @@ export default function OrgDetail() {
       qc.invalidateQueries({ queryKey: ['admin-org-users', orgId] })
       qc.invalidateQueries({ queryKey: ['admin-orgs'] })
       qc.invalidateQueries({ queryKey: ['admin-stats'] })
-      toast.success('User added')
+      showToast('User added')
       setShowAdd(false)
       reset()
     },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to add user')),
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to add user')),
   })
 
   const toggleMut = useMutation({
@@ -81,7 +81,7 @@ export default function OrgDetail() {
       const dest = data.user.role === 'manager' || data.user.role === 'owner' ? '/manager/dashboard' : '/worker/dashboard'
       navigate(dest)
     } catch (e: any) {
-      toast.error(getApiError(e, 'Failed to impersonate user'))
+      showErrorToast(getApiError(e, 'Failed to impersonate user'))
     }
   }
 
@@ -93,31 +93,31 @@ export default function OrgDetail() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-orgs'] })
-      toast.success('Subscription granted')
+      showToast('Subscription granted')
       setShowGrant(false)
       grantForm.reset()
     },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to grant subscription')),
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to grant subscription')),
   })
 
   const revokeMut = useMutation({
     mutationFn: () => adminApi.revokeSubscription(orgId!),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-orgs'] })
-      toast.success('Subscription revoked')
+      showToast('Subscription revoked')
     },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to revoke subscription')),
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to revoke subscription')),
   })
 
   const resetPwMut = useMutation({
     mutationFn: (data: { userId: string; password: string }) =>
       adminApi.resetUserPassword(data.userId, data.password),
     onSuccess: () => {
-      toast.success('Password updated')
+      showToast('Password updated')
       setResetTarget(null)
       setNewPassword('')
     },
-    onError: (e: unknown) => toast.error(getApiError(e, 'Failed to reset password')),
+    onError: (e: unknown) => showErrorToast(getApiError(e, 'Failed to reset password')),
   })
 
   if (isLoading) return <PageLoader />

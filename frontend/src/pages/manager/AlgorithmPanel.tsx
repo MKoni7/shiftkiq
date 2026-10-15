@@ -5,8 +5,8 @@ import { format, addDays, parse } from 'date-fns'
 import { algorithmApi, scheduleApi } from '../../api/schedule'
 import { getMondayOfWeek, toISODateString } from '../../lib/utils'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import toast from 'react-hot-toast'
 import type { AlgorithmResult } from '../../types'
+import { showErrorToast, showToast } from '../../lib/toast'
 
 const ALGO_ICONS: Record<string, string> = {
   basic: '',
@@ -33,25 +33,25 @@ export default function AlgorithmPanel() {
     mutationFn: algorithmApi.run,
     onSuccess: (data) => {
       setResult(data)
-      toast.success(`Schedule generated! ${data.stats.coverage_pct}% coverage`)
+      showToast(`Schedule generated! ${data.stats.coverage_pct}% coverage`)
     },
-    onError: () => toast.error('Algorithm failed. Do you have shifts and workers set up?'),
+    onError: () => showErrorToast('Algorithm failed. Do you have shifts and workers set up?'),
   })
 
   const publishMut = useMutation({
     mutationFn: (id: string) => scheduleApi.publish(id),
-    onSuccess: () => toast.success('Schedule published! Workers have been notified.'),
-    onError: () => toast.error('Failed to publish'),
+    onSuccess: () => showToast('Schedule published! Workers have been notified.'),
+    onError: () => showErrorToast('Failed to publish'),
   })
 
   const templateMut = useMutation({
     mutationFn: algorithmApi.generateFromTemplates,
-    onSuccess: (d) => toast.success(`${d.shifts_created} shifts generated from templates`),
-    onError: () => toast.error('No templates found — create templates first'),
+    onSuccess: (d) => showToast(`${d.shifts_created} shifts generated from templates`),
+    onError: () => showErrorToast('No templates found — create templates first'),
   })
 
   const handleRun = () => {
-    if (!selectedAlgo) { toast.error('Select an algorithm first'); return }
+    if (!selectedAlgo) { showErrorToast('Select an algorithm first'); return }
     const params: Record<string, unknown> = {
       allow_overtime: allowOvertime,
       allow_same_day_double: allowSameDayDouble,
