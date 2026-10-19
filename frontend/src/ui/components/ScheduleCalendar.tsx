@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode } from 'react'
 import { cn } from '../lib/cn'
 import { roleColor } from '../lib/format'
 import { formatHour, formatRange, validateDayTemplates, type ShiftTemplateRange } from '../lib/templates'
@@ -100,6 +100,27 @@ export function ScheduleCalendar({
   const hours = useMemo(() => Array.from({ length: endHour - startHour }, (_, i) => startHour + i), [startHour, endHour])
   const bodyHeight = (endHour - startHour) * hourHeight
 
+  // Open on the week's earliest shift instead of the top of the axis; earlier hours stay a scroll away.
+  const weekKey = days.map((d) => `${d.label}${d.date}`).join()
+  const earliest = useMemo(() => {
+    let min: number | undefined
+    days.forEach((d) => d.blocks.forEach((b) => { if (min === undefined || b.template.start < min) min = b.template.start }))
+    return min
+  }, [days])
+  const scroller = useRef<HTMLDivElement>(null)
+  const applied = useRef<{ week: string; hadShifts: boolean; top: number; moved: boolean } | null>(null)
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const prev = applied.current
+    const newWeek = !prev || prev.week !== weekKey
+    // Same week: only catch up once if its shifts arrived after the first render, and never over the user's own scrolling.
+    if (!newWeek && (prev.hadShifts || earliest === undefined || prev.moved)) return
+    const top = earliest === undefined ? 0 : Math.max(0, (earliest - startHour) * hourHeight)
+    el.scrollTop = top
+    applied.current = { week: weekKey, hadShifts: earliest !== undefined, top: el.scrollTop, moved: false }
+  }, [weekKey, earliest, startHour, hourHeight])
+
   if (import.meta.env?.DEV) {
     days.forEach((d) => {
       const errs = validateDayTemplates(d.blocks.map((b) => b.template))
@@ -108,16 +129,20 @@ export function ScheduleCalendar({
   }
 
   return (
-    <div className={cn('overflow-x-auto pt-1', className)}>
+    <div
+      ref={scroller}
+      onScroll={(e) => { const a = applied.current; if (a && Math.abs(e.currentTarget.scrollTop - a.top) > 1) a.moved = true }}
+      className={cn('max-h-[70vh] overflow-auto', className)}
+    >
       <div
-        className="grid min-w-[1000px] rounded-lg border border-border bg-surface"
+        className="mt-1 grid min-w-[1000px] rounded-lg border border-border bg-surface"
         style={{ gridTemplateColumns: '56px repeat(7, minmax(0, 1fr))' }}
       >
-        <div className="border-b border-border" />
+        <div className="sticky top-0 z-[6] border-b border-border bg-surface" />
         {days.map((d) => (
           <div
             key={`${d.label}${d.date}`}
-            className={cn('border-b border-l border-border px-2.5 py-2 text-caption text-ink-muted', d.isToday && 'bg-primary-soft text-primary-soft-ink')}
+            className={cn('sticky top-0 z-[6] border-b border-l border-border px-2.5 py-2 text-caption text-ink-muted', d.isToday ? 'bg-primary-soft text-primary-soft-ink' : 'bg-surface')}
           >
             {d.label}
             {d.isToday && ' · today'}
