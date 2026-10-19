@@ -10,6 +10,7 @@ Version-controlled database schema updates applied in deployment order.
 
 | Migration | Description |
 |-----------|-------------|
+| `add_custom_role_rank.sql` | Order of privilege levels (rank, defaults to creation order) |
 | `add_is_schedulable.sql` | Workers/managers schedulability flag |
 | `add_message_delivery_tracking.sql` | Message delivery status logging |
 | `add_news_comments.sql` | News post comment thread support |

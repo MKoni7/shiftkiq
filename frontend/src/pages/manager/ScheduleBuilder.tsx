@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Clock, Copy, FileText, MoreHorizontal, Plus, Sparkles, Trash2, Users } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, FileText, MoreHorizontal, Plus, Sparkles, Trash2, Users } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { usersApi } from '../../api/users'
 import { holidaysApi, type Holiday } from '../../api/holidays'
@@ -18,7 +18,7 @@ import AddShiftDialog from '../../components/schedule/AddShiftDialog'
 import AddPersonShiftDialog, { type AddPersonShiftTarget } from '../../components/schedule/AddPersonShiftDialog'
 import { usePageHeader } from '../../components/layout/PageHeader'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { buildCalendarWeek, buildPersonWeek, fitHourHeight, type SpotRef } from '../../lib/calendar'
+import { buildCalendarWeek, buildPersonWeek, fitHourHeight, isPersonSort, PERSON_SORTS, type PersonSort, type SpotRef } from '../../lib/calendar'
 import { getApiError, getMondayOfWeek, toISODateString } from '../../lib/utils'
 import { showToast } from '../../lib/toast'
 import {
@@ -80,6 +80,46 @@ function usePref<T extends string>(key: string, fallback: T): [T, (v: T) => void
   return [value, set]
 }
 
+/** "Sort: Privilege level" for By person: radio items with a one-line description each. */
+function SortMenu({ value, onChange }: { value: PersonSort; onChange: (v: PersonSort) => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [open])
+  const current = PERSON_SORTS.find((s) => s.value === value)!
+  return (
+    <div ref={ref} className="relative">
+      <Button variant="secondary" size="sm" icon={ArrowDownUp} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        Sort: {current.label}<ChevronDown size={16} aria-hidden className="ml-1" />
+      </Button>
+      {open && (
+        <div role="menu" aria-label="Sort people by" className="absolute right-0 z-30 mt-1 w-72 rounded-md border border-border bg-surface p-1 shadow-lg">
+          <p className="m-0 px-3 pb-1 pt-2 text-caption font-semibold uppercase tracking-[0.04em] text-ink-subtle">Sort people by</p>
+          {PERSON_SORTS.map((s) => (
+            <button
+              key={s.value} type="button" role="menuitemradio" aria-checked={s.value === value}
+              onClick={() => { onChange(s.value); setOpen(false) }}
+              className={`flex w-full items-start gap-2 rounded-md px-3 py-2 text-left hover:bg-surface-subtle ${s.value === value ? 'bg-primary-soft' : ''}`}
+            >
+              <span className="mt-0.5 w-4 shrink-0">{s.value === value && <Check size={16} aria-hidden className="text-primary" />}</span>
+              <span className="min-w-0">
+                <span className="block text-body font-medium text-ink">{s.label}</span>
+                <span className="block text-caption font-normal text-ink-muted">{s.description}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const menuItem = 'flex w-full items-center gap-2 px-3 py-2 text-left text-body text-ink hover:bg-surface-subtle'
 
 /**
@@ -102,6 +142,8 @@ export default function ScheduleBuilder() {
   const me = useAuthStore((st) => st.user?.id ?? 'anon')
   const [savedView, saveView] = usePref<ScheduleView>(`shiftkiq:schedule-view:${me}`, 'hour')
   const [openSpotsPref, saveOpenSpots] = usePref<'open' | 'closed'>(`shiftkiq:open-spots:${me}`, 'open')
+  const [savedSort, saveSort] = usePref<string>(`shiftkiq:person-sort:${me}`, 'privilege')
+  const personSort: PersonSort = isPersonSort(savedSort) ? savedSort : 'privilege'
   const viewParam = params.get('view')
   const view: ScheduleView = viewParam === 'person' || viewParam === 'hour' ? viewParam : savedView
   const setView = (v: ScheduleView) => {
@@ -158,13 +200,14 @@ export default function ScheduleBuilder() {
   }), [weekStart, shifts, templates, users, today, proposed, holidays]) // eslint-disable-line react-hooks/exhaustive-deps
   const byPerson = useMemo(() => view === 'person' ? buildPersonWeek(weekStart, shifts, templates, users, {
     today,
+    sort: personSort,
     timeOff: timeOff.filter((r) => r.status !== 'denied'),
     openReasons,
     extra: (date) => {
       const h = holidayByDate.get(date)
       return h ? <Badge tone={h.is_closed ? 'danger' : 'warning'} className="mt-1">{h.is_closed ? 'Closed' : h.name}</Badge> : undefined
     },
-  }) : null, [view, weekStart, shifts, templates, users, today, timeOff, openReasons, holidays]) // eslint-disable-line react-hooks/exhaustive-deps
+  }) : null, [view, weekStart, shifts, templates, users, today, timeOff, openReasons, holidays, personSort]) // eslint-disable-line react-hooks/exhaustive-deps
 
   usePageHeader({
     title: `Week of ${monthDay(weekStart)}`,
@@ -305,7 +348,12 @@ export default function ScheduleBuilder() {
             <span className="flex-1" />
             {view === 'hour'
               ? <span className="hidden md:inline"><ShowNamesSwitch on={showNames} onChange={setShowNames} /></span>
-              : <span className="text-small text-ink-subtle">{byPerson?.people.length ?? 0} people · by name</span>}
+              : (
+                <>
+                  <span className="text-small text-ink-subtle">{byPerson?.people.length ?? 0} people</span>
+                  <SortMenu value={personSort} onChange={saveSort} />
+                </>
+              )}
           </div>
           {view === 'person' && byPerson ? (
             <div>

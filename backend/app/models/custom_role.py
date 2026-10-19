@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, String, Text
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 
 from app.models._base import DBModel
 
@@ -17,6 +17,8 @@ class CustomRole(DBModel):
     name = Column(String(100), nullable=False)
     description = Column(Text, nullable=True)
     color = Column(String(20), default="#6366f1", nullable=False)
+    # Order of the privilege levels, 1 = highest. Owners drag to reorder; new roles go last.
+    rank = Column(Integer, default=0, nullable=False)
 
     # ── Permission flags ───────────────────────────────────────────────────────
     # Schedule management — create/edit/delete shifts, publish/run algorithm

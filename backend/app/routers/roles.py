@@ -2,6 +2,7 @@
 
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -20,6 +21,7 @@ def _enrich(cr: CustomRole) -> dict:
         "name": cr.name,
         "description": cr.description,
         "color": cr.color,
+        "rank": cr.rank,
         "can_manage_schedule": cr.can_manage_schedule,
         "can_manage_employees": cr.can_manage_employees,
         "can_approve_requests": cr.can_approve_requests,
@@ -38,7 +40,7 @@ def list_roles(
     """Any authenticated org member can view custom roles."""
     roles = db.query(CustomRole).filter(
         CustomRole.organization_id == current_user.organization_id
-    ).order_by(CustomRole.name).all()
+    ).order_by(CustomRole.rank, CustomRole.created_at, CustomRole.id).all()
     return [_enrich(r) for r in roles]
 
 
@@ -60,9 +62,14 @@ def create_role(
     if existing:
         raise HTTPException(status_code=400, detail="A role with this name already exists")
 
+    last_rank = db.query(func.max(CustomRole.rank)).filter(
+        CustomRole.organization_id == current_user.organization_id
+    ).scalar() or 0
+
     role = CustomRole(
         organization_id=current_user.organization_id,
         name=name,
+        rank=last_rank + 1,
         description=payload.get("description"),
         color=payload.get("color", "#6366f1"),
         can_manage_schedule=bool(payload.get("can_manage_schedule", False)),
@@ -81,6 +88,33 @@ def create_role(
     db.commit()
     db.refresh(role)
     return _enrich(role)
+
+
+@router.put("/reorder")
+def reorder_roles(
+    payload: dict,
+    current_user: User = Depends(require_owner),
+    db: Session = Depends(get_db),
+):
+    """Set the order of every privilege level: `{"ids": [highest, ..., lowest]}`."""
+    ids = payload.get("ids")
+    roles = db.query(CustomRole).filter(
+        CustomRole.organization_id == current_user.organization_id
+    ).all()
+    if not isinstance(ids, list) or len(ids) != len(set(ids)) or set(ids) != {r.id for r in roles}:
+        raise HTTPException(status_code=422, detail="Send every privilege level exactly once")
+
+    by_id = {r.id: r for r in roles}
+    for position, role_id in enumerate(ids, start=1):
+        by_id[role_id].rank = position
+
+    log_action(
+        db, org_id=current_user.organization_id, user=current_user,
+        action="update", entity_type="custom_role", entity_id=None,
+        description=f"{current_user.full_name} reordered privilege levels",
+    )
+    db.commit()
+    return [_enrich(by_id[i]) for i in ids]
 
 
 @router.put("/{role_id}")

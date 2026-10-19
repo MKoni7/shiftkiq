@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Shield, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { Shield, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, GripVertical, ArrowUp, ArrowDown } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { rolesApi, type CustomRolePayload } from '../../api/roles'
 import type { CustomRole } from '../../types'
@@ -48,6 +48,8 @@ export default function CustomRoles() {
   const [form, setForm] = useState<CustomRolePayload>(emptyForm())
   const [deleteTarget, setDeleteTarget] = useState<CustomRole | null>(null)
   const [error, setError] = useState('')
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
 
   const { data: roles = [], isLoading } = useQuery({
     queryKey: ['custom-roles'],
@@ -66,6 +68,29 @@ export default function CustomRoles() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['custom-roles'] }); closeModal() },
     onError: (e: any) => setError(e?.response?.data?.detail || 'Failed to update role'),
   })
+
+  const reorderMutation = useMutation({
+    mutationFn: rolesApi.reorder,
+    onSuccess: (ordered) => {
+      qc.setQueryData(['custom-roles'], ordered)
+      qc.invalidateQueries({ queryKey: ['users'] })
+    },
+    onError: () => {
+      qc.invalidateQueries({ queryKey: ['custom-roles'] })
+      setError('Could not save the new order. Try again.')
+    },
+  })
+
+  /** Move one role to another's position and save the whole order (highest privilege first). */
+  function moveRole(id: string, toIndex: number) {
+    const from = roles.findIndex(r => r.id === id)
+    if (from < 0 || toIndex < 0 || toIndex >= roles.length || from === toIndex) return
+    const next = [...roles]
+    next.splice(toIndex, 0, next.splice(from, 1)[0]!)
+    setError('')
+    qc.setQueryData(['custom-roles'], next.map((r, i) => ({ ...r, rank: i + 1 })))
+    reorderMutation.mutate(next.map(r => r.id))
+  }
 
   const deleteMutation = useMutation({
     mutationFn: rolesApi.remove,
@@ -160,6 +185,16 @@ export default function CustomRoles() {
         </div>
       )}
 
+      {error && !showModal && (
+        <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-3 py-2 mb-4">{error}</div>
+      )}
+      {isOwner && roles.length > 1 && (
+        <p className="text-sm text-gray-500 mb-3">
+          Highest privilege first. Drag a level by its handle, or use the arrows, to change the order.
+          The order is used to sort people on the schedule.
+        </p>
+      )}
+
       {/* Role list */}
       {isLoading ? (
         <div className="text-center py-12 text-gray-400">Loading...</div>
@@ -175,8 +210,47 @@ export default function CustomRoles() {
         </div>
       ) : (
         <div className="space-y-3">
-          {roles.map(role => (
-            <div key={role.id} className="bg-white border border-gray-200 rounded-xl p-5 flex items-start gap-4">
+          {roles.map((role, index) => (
+            <div
+              key={role.id}
+              onDragOver={isOwner && dragId ? (e) => { e.preventDefault(); setOverId(role.id) } : undefined}
+              onDrop={isOwner && dragId ? (e) => { e.preventDefault(); moveRole(dragId, index); setDragId(null); setOverId(null) } : undefined}
+              className={`bg-white border rounded-xl p-5 flex items-start gap-4 ${
+                dragId === role.id ? 'opacity-50' : ''
+              } ${overId === role.id && dragId !== role.id ? 'border-indigo-500' : 'border-gray-200'}`}
+            >
+              {isOwner && (
+                <div className="flex flex-col items-center flex-shrink-0 -ml-2">
+                  <span
+                    draggable
+                    onDragStart={(e) => { setDragId(role.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', role.id) }}
+                    onDragEnd={() => { setDragId(null); setOverId(null) }}
+                    className="p-1 text-gray-400 hover:text-gray-600 cursor-grab active:cursor-grabbing"
+                    title="Drag to reorder"
+                    aria-hidden
+                  >
+                    <GripVertical className="w-4 h-4" />
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => moveRole(role.id, index - 1)}
+                    disabled={index === 0}
+                    aria-label={`Move ${role.name} up`}
+                    className="p-0.5 text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-400"
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moveRole(role.id, index + 1)}
+                    disabled={index === roles.length - 1}
+                    aria-label={`Move ${role.name} down`}
+                    className="p-0.5 text-gray-400 hover:text-indigo-600 disabled:opacity-30 disabled:hover:text-gray-400"
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
               {/* Color swatch */}
               <div
                 className="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center"

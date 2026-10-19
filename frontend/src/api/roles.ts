@@ -23,6 +23,10 @@ export const rolesApi = {
   update: (id: string, payload: Partial<CustomRolePayload>): Promise<CustomRole> =>
     api.put(`/roles/${id}`, payload).then(r => r.data),
 
+  /** Every role id, highest privilege first. */
+  reorder: (ids: string[]): Promise<CustomRole[]> =>
+    api.put('/roles/reorder', { ids }).then(r => r.data),
+
   remove: (id: string): Promise<void> =>
     api.delete(`/roles/${id}`).then(r => r.data),
 }

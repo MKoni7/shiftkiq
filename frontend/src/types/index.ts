@@ -6,6 +6,8 @@ export interface CustomRole {
   name: string
   description: string | null
   color: string
+  /** Order of the privilege levels, 1 = highest. */
+  rank: number
   can_manage_schedule: boolean
   can_manage_employees: boolean
   can_approve_requests: boolean

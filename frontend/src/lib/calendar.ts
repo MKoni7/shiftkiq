@@ -193,7 +193,32 @@ export interface PersonWeek {
   openRefs: PersonSpotRef[][]
 }
 
+export type PersonSort = 'privilege' | 'first' | 'last' | 'most-hours' | 'fewest-hours' | 'seniority'
+
+export const PERSON_SORTS: { value: PersonSort; label: string; description: string }[] = [
+  { value: 'privilege', label: 'Privilege level', description: 'Managers, supervisors and leads first, then A–Z' },
+  { value: 'first', label: 'First name (A–Z)', description: 'Alphabetical by first name' },
+  { value: 'last', label: 'Last name (A–Z)', description: 'Alphabetical by last name' },
+  { value: 'most-hours', label: 'Most hours this week', description: 'Busiest first, to spot overtime risk' },
+  { value: 'fewest-hours', label: 'Fewest hours this week', description: 'Who has room for more shifts' },
+  { value: 'seniority', label: 'Seniority', description: 'Longest-serving first, by hire date' },
+]
+
+export const isPersonSort = (v: string | null | undefined): v is PersonSort => PERSON_SORTS.some((s) => s.value === v)
+
+/** Privilege level of a person: managers without a custom role first, then by custom role rank, everyone else is Staff. */
+function privilegeOf(u: User): { rank: number; key: string; label: string } {
+  const cr = u.custom_role
+  if (cr && cr.name.toLowerCase() !== 'staff') return { rank: cr.rank, key: cr.id, label: cr.name }
+  if (u.role === 'owner' || u.role === 'admin' || u.role === 'manager') return { rank: -Infinity, key: 'managers', label: 'Managers' }
+  return { rank: Infinity, key: 'staff', label: 'Staff' }
+}
+
+const pluralLabel = (label: string, n: number) => (n > 1 && !/s$/i.test(label) && label !== 'Staff' ? `${label}s` : label)
+
 export interface PersonWeekOptions {
+  /** Row order; privilege level (with group dividers) when left out. */
+  sort?: PersonSort
   today?: string
   extra?: (date: string) => PersonScheduleDay['extra']
   /** Approved and pending time off overlapping the week. */
@@ -203,8 +228,8 @@ export interface PersonWeekOptions {
 }
 
 /**
- * Turn a week of shifts into PersonSchedule rows (Schedule · By person): one row per schedulable person, sorted by name
- * for now; each chip's role is the shift's worker type. Open spots (including extra positions on multi-person shifts)
+ * Turn a week of shifts into PersonSchedule rows (Schedule · By person): one row per schedulable person, sorted by `opts.sort`
+ * (name breaks ties); each chip's role is the shift's worker type. Open spots (including extra positions on multi-person shifts)
  * go in the open-spots row.
  */
 export function buildPersonWeek(
@@ -213,9 +238,30 @@ export function buildPersonWeek(
   const templateNames = new Map(templates.map((t) => [t.id, t.name]))
   const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d })
   const isoDates = dates.map(toISODateString)
+  const sort = opts.sort ?? 'privilege'
+  const hours = new Map<string, number>()
+  for (const s of shifts) {
+    if (s.status === 'cancelled' || !s.assigned_to || !isoDates.includes(s.date)) continue
+    hours.set(s.assigned_to, (hours.get(s.assigned_to) ?? 0) + Math.max(0, parseTime(s.end_time, true) - parseTime(s.start_time)))
+  }
+  const byName = (a: User, b: User) => a.full_name.localeCompare(b.full_name)
+  const h = (u: User) => hours.get(u.id) ?? 0
+  const COMPARE: Record<PersonSort, (a: User, b: User) => number> = {
+    privilege: (a, b) => {
+      const [x, y] = [privilegeOf(a), privilegeOf(b)]
+      return x.rank === y.rank ? 0 : x.rank < y.rank ? -1 : 1
+    },
+    first: (a, b) => a.first_name.localeCompare(b.first_name) || a.last_name.localeCompare(b.last_name),
+    last: (a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name),
+    'most-hours': (a, b) => h(b) - h(a),
+    'fewest-hours': (a, b) => h(a) - h(b),
+    seniority: (a, b) => (a.seniority_date ?? '9999').localeCompare(b.seniority_date ?? '9999'),
+  }
   const people = users
     .filter((u) => u.is_active && u.is_schedulable)
-    .sort((a, b) => a.full_name.localeCompare(b.full_name))
+    .sort((a, b) => COMPARE[sort](a, b) || byName(a, b))
+  const groupCount = new Map<string, number>()
+  if (sort === 'privilege') for (const u of people) groupCount.set(privilegeOf(u).key, (groupCount.get(privilegeOf(u).key) ?? 0) + 1)
   const row = new Map(people.map((u, i) => [u.id, i]))
 
   const chip = (s: Shift, state: PersonShift['state']): PersonShift => ({
@@ -233,6 +279,7 @@ export function buildPersonWeek(
   const rows: SchedulePerson[] = people.map((u) => ({
     id: u.id,
     name: u.full_name,
+    group: sort === 'privilege' ? pluralLabel(privilegeOf(u).label, groupCount.get(privilegeOf(u).key) ?? 1) : null,
     privilege: u.custom_role && u.custom_role.name.toLowerCase() !== 'staff' ? u.custom_role.name : null,
     roles: u.worker_type_names?.length ? u.worker_type_names : u.worker_type_name ? [u.worker_type_name] : [],
     maxHours: u.max_hours_per_week,

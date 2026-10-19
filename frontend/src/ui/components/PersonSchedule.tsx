@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { roleColor } from '../lib/format'
@@ -32,6 +32,8 @@ export interface SchedulePerson {
   name: string
   /** Privilege level above Staff ("Supervisor", "Shift lead"); leave empty for Staff. */
   privilege?: string | null
+  /** Section the row sits under; a divider ("SUPERVISOR · 1 person") shows where it changes. Leave out for no dividers. */
+  group?: string | null
   /** Every role they're trained for. */
   roles: string[]
   /** max_hours_per_week */
@@ -252,7 +254,14 @@ export function PersonSchedule({
 
         {/* People */}
         {people.map((p, pi) => (
-          <div key={p.id ?? p.name} role="row" className="contents">
+          <Fragment key={p.id ?? p.name}>
+          {p.group && p.group !== people[pi - 1]?.group && (
+            <div role="row" className="col-span-full flex min-w-0 items-baseline gap-2 border-t border-border bg-surface-subtle px-3 py-1.5 text-caption">
+              <span className="font-semibold uppercase tracking-[0.04em] text-ink-muted">{p.group}</span>
+              <span className="text-ink-subtle">{plural(people.filter((q) => q.group === p.group).length, 'person', 'people')}</span>
+            </div>
+          )}
+          <div role="row" className="contents">
             <div role="rowheader" className="flex min-w-0 items-center gap-2.5 border-t border-border px-3 py-2">
               <Avatar name={p.name} />
               <span className="min-w-0">
@@ -296,6 +305,7 @@ export function PersonSchedule({
               <HoursCell hours={personHours[pi] ?? 0} max={p.maxHours} overtimeAt={overtimeAt} />
             </div>
           </div>
+          </Fragment>
         ))}
 
         {/* Per day */}

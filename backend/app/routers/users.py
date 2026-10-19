@@ -71,6 +71,7 @@ def _enrich_user(user: User) -> dict:
             "id": user.custom_role.id,
             "name": user.custom_role.name,
             "color": user.custom_role.color,
+            "rank": user.custom_role.rank,
             "can_manage_schedule": user.custom_role.can_manage_schedule,
             "can_manage_employees": user.custom_role.can_manage_employees,
             "can_approve_requests": user.custom_role.can_approve_requests,
