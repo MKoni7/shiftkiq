@@ -173,6 +173,30 @@ Story: *Screens / Manager · Approvals (phone)*.
 - Same data as 3a "Needs your decision", using `DecisionItem variant="card"`.
 - On phones, `/manager/dashboard` shows this list first. Add the TabBar with an Approvals count.
 
+### 3g. Manager · Schedule by person: `/manager/schedule?view=person` (`pages/manager/ScheduleBuilder.tsx`)
+Story: *Components / PersonSchedule* and *Screens / Manager · Schedule by person*. Built on `PersonSchedule` and `buildPersonWeek()` (`lib/calendar.ts`).
+
+- **View switch:** By hour / By person in a `SegmentedControl`. The choice is in the URL (`?view=person`) and remembered per user in localStorage.
+- **Rows:** one per active, schedulable person. Chips show that day's role and shift template. Blank days show
+  Unavailable or Time off (approved requests only). Called-out, covering, suggested and asked-off chips are tagged.
+- **Open spots row:** collapsible, with a one-line summary when collapsed. The state is remembered per user.
+- **Hours:** each person's hours sit against `max_hours_per_week`, amber within 2 h of the overtime line and red above it.
+  A "Per day" footer row shows people and hours per day, plus the week total (of the budget).
+- **Sort menu** ("Sort: …", radio items, each with a one-line description), saved per user (`shiftkiq:person-sort:<user>`):
+  Privilege level (default), First name, Last name, Most hours this week, Fewest hours this week, Seniority (hire date).
+  Name breaks ties in every option.
+- **Privilege ranking:** with Privilege level sort, managers without a custom role come first, then custom roles by `rank`,
+  then Staff. Dividers ("SUPERVISOR · 1 person") show only for this sort. People are never grouped by worker role.
+- **Setting the rank:** on `/manager/roles` (Privilege Levels), owners drag a level by its handle or use the arrows. The page calls
+  `rolesApi.reorder` with the full ordered id list. `rank` is stored on the custom role (`add_custom_role_rank.sql`).
+- **Interactions:**
+  - Click a *Suggested* chip to offer the shift to that person. Other chips and open spots open the same spot panel as By hour.
+  - Click a blank day (the + shows on hover or focus) to open `AddPersonShiftDialog` ("Add shift for {name} on {day}").
+    Rules are checked before it's saved.
+  - The header stays pinned while the page scrolls. Narrow screens scroll the table inside one container.
+- The Screens story shows name order only. Sorting and ranking live in the app (`buildPersonWeek`), not in `PersonSchedule`;
+  the PersonSchedule story *ByPrivilegeLevel* shows the grouped result.
+
 ## Phase 4: Everything else
 Restyle the remaining pages with the components and tokens, one page per commit, then delete the legacy
 `@layer components` classes. Order:
