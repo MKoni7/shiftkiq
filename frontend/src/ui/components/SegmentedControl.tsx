@@ -1,7 +1,8 @@
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '../lib/cn'
 
 export interface SegmentedControlProps<T extends string> {
-  options: Array<{ value: T; label: string }>
+  options: Array<{ value: T; label: string; icon?: LucideIcon }>
   value: T
   onChange: (value: T) => void
   /** Accessible name for the group. */
@@ -12,7 +13,7 @@ export interface SegmentedControlProps<T extends string> {
   className?: string
 }
 
-/** Pick one of a few modes: build strategy, Swap / Give away / Call out, Week / Day. */
+/** Pick one of a few modes: build strategy, Swap / Give away / Call out, By hour / By person. */
 export function SegmentedControl<T extends string>({ options, value, onChange, label, size = 'sm', block, className }: SegmentedControlProps<T>) {
   return (
     <div role="group" aria-label={label} className={cn('inline-flex flex-wrap gap-0.5 rounded-md bg-surface-subtle p-[3px]', block && 'flex w-full', className)}>
@@ -25,12 +26,13 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
             aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'rounded-[6px] px-3 font-medium transition-colors',
+              'inline-flex items-center justify-center gap-1.5 rounded-[6px] px-3 font-medium transition-colors',
               size === 'sm' ? 'h-[30px] text-small' : 'h-[38px] text-body',
               block && 'flex-1',
               on ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
             )}
           >
+            {o.icon && <o.icon size={16} aria-hidden />}
             {o.label}
           </button>
         )

@@ -1,26 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Copy, FileText, MoreHorizontal, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Copy, FileText, MoreHorizontal, Plus, Sparkles, Trash2, Users } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { usersApi } from '../../api/users'
 import { holidaysApi, type Holiday } from '../../api/holidays'
 import { managerApi } from '../../api/manager'
 import { algorithmApi, rulesApi, scheduleApi, type AssistantPreview } from '../../api/schedule'
 import { workerTypesApi } from '../../api/workerTypes'
+import { timeOffApi } from '../../api/timeOff'
+import { useAuthStore } from '../../store/authStore'
 import AssistantPanel from '../../components/schedule/AssistantPanel'
 import ComplianceBadge, { useWeekCompliance } from '../../components/schedule/ComplianceBadge'
 import SpotDialog from '../../components/schedule/SpotDialog'
 import HolidayDialog from '../../components/schedule/HolidayDialog'
 import AddShiftDialog from '../../components/schedule/AddShiftDialog'
+import AddPersonShiftDialog, { type AddPersonShiftTarget } from '../../components/schedule/AddPersonShiftDialog'
 import { usePageHeader } from '../../components/layout/PageHeader'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { buildCalendarWeek, fitHourHeight, type SpotRef } from '../../lib/calendar'
+import { buildCalendarWeek, buildPersonWeek, fitHourHeight, type SpotRef } from '../../lib/calendar'
 import { getApiError, getMondayOfWeek, toISODateString } from '../../lib/utils'
 import { showToast } from '../../lib/toast'
 import {
-  Badge, Button, Callout, Card, CardHeader, Modal, RoleDot, ScheduleCalendar, ScheduleCalendarLegend, ScheduleDayStack,
-  type WorkerRef,
+  Badge, Button, Callout, Card, CardHeader, Modal, PersonSchedule, PersonScheduleLegend, RoleDot, ScheduleCalendar,
+  ScheduleCalendarLegend, ScheduleDayStack, SegmentedControl, type WorkerRef,
 } from '../../ui'
 
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
@@ -62,6 +65,21 @@ function MoreMenu({ children }: { children: (close: () => void) => React.ReactNo
   )
 }
 
+type ScheduleView = 'hour' | 'person'
+const VIEWS = [
+  { value: 'hour' as const, label: 'By hour', icon: Clock },
+  { value: 'person' as const, label: 'By person', icon: Users },
+]
+
+/** Per-manager preference in localStorage (the view, and whether the open-spots row is expanded). */
+function usePref<T extends string>(key: string, fallback: T): [T, (v: T) => void] {
+  const read = () => { try { return (localStorage.getItem(key) as T | null) ?? fallback } catch { return fallback } }
+  const [value, setValue] = useState<T>(read)
+  useEffect(() => { setValue(read()) }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (v: T) => { setValue(v); try { localStorage.setItem(key, v) } catch { /* private mode */ } }
+  return [value, set]
+}
+
 const menuItem = 'flex w-full items-center gap-2 px-3 py-2 text-left text-body text-ink hover:bg-surface-subtle'
 
 /**
@@ -75,7 +93,21 @@ export default function ScheduleBuilder() {
   const weekStart = useMemo(() => getMondayOfWeek(weekParam ? new Date(`${weekParam}T12:00:00`) : new Date()), [weekParam])
   const week = toISODateString(weekStart)
   const weekEnd = addDays(weekStart, 6)
-  const setWeek = (d: Date) => setParams(toISODateString(getMondayOfWeek(d)) === toISODateString(getMondayOfWeek(new Date())) ? {} : { week: toISODateString(d) })
+  const setWeek = (d: Date) => setParams((p) => {
+    const next = new URLSearchParams(p)
+    if (toISODateString(getMondayOfWeek(d)) === toISODateString(getMondayOfWeek(new Date()))) next.delete('week')
+    else next.set('week', toISODateString(d))
+    return next
+  })
+  const me = useAuthStore((st) => st.user?.id ?? 'anon')
+  const [savedView, saveView] = usePref<ScheduleView>(`shiftkiq:schedule-view:${me}`, 'hour')
+  const [openSpotsPref, saveOpenSpots] = usePref<'open' | 'closed'>(`shiftkiq:open-spots:${me}`, 'open')
+  const viewParam = params.get('view')
+  const view: ScheduleView = viewParam === 'person' || viewParam === 'hour' ? viewParam : savedView
+  const setView = (v: ScheduleView) => {
+    saveView(v)
+    setParams((p) => { const next = new URLSearchParams(p); if (v === 'person') next.set('view', 'person'); else next.delete('view'); return next })
+  }
   const nextWeek = addDays(weekStart, 7)
 
   const [showNames, setShowNames] = useState(false)
@@ -85,6 +117,7 @@ export default function ScheduleBuilder() {
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false)
   const [confirmRebuild, setConfirmRebuild] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [addFor, setAddFor] = useState<AddPersonShiftTarget | null>(null)
   const [phoneDay, setPhoneDay] = useState(() => (new Date().getDay() + 6) % 7)
   const [problem, setProblem] = useState<string | null>(null)
 
@@ -104,6 +137,7 @@ export default function ScheduleBuilder() {
   })
   const { data: openReasons = [] } = useQuery({ queryKey: ['open-reasons', week], queryFn: () => shiftsApi.openReasons(week) })
   const { data: compliance } = useWeekCompliance(week)
+  const { data: timeOff = [] } = useQuery({ queryKey: ['time-off', 'all'], queryFn: () => timeOffApi.listAll(), enabled: view === 'person' })
 
   const schedule = schedules.find((s) => s.week_start === week)
   const holidayByDate = new Map(holidays.map((h) => [h.date, h]))
@@ -122,6 +156,15 @@ export default function ScheduleBuilder() {
       return h ? <Badge tone={h.is_closed ? 'danger' : 'warning'} className="mt-1">{h.is_closed ? 'Closed' : h.name}</Badge> : undefined
     },
   }), [weekStart, shifts, templates, users, today, proposed, holidays]) // eslint-disable-line react-hooks/exhaustive-deps
+  const byPerson = useMemo(() => view === 'person' ? buildPersonWeek(weekStart, shifts, templates, users, {
+    today,
+    timeOff: timeOff.filter((r) => r.status !== 'denied'),
+    openReasons,
+    extra: (date) => {
+      const h = holidayByDate.get(date)
+      return h ? <Badge tone={h.is_closed ? 'danger' : 'warning'} className="mt-1">{h.is_closed ? 'Closed' : h.name}</Badge> : undefined
+    },
+  }) : null, [view, weekStart, shifts, templates, users, today, timeOff, openReasons, holidays]) // eslint-disable-line react-hooks/exhaustive-deps
 
   usePageHeader({
     title: `Week of ${monthDay(weekStart)}`,
@@ -192,6 +235,22 @@ export default function ScheduleBuilder() {
     offer.mutate({ shiftId: target.shiftId, userId: source.userId, name })
   }
 
+  const onPersonShiftClick = (p: number, d: number, c: number) => {
+    const ref = byPerson?.refs[p]?.[d]?.[c]
+    if (!ref) return
+    if (ref.kind === 'suggested') {
+      offer.mutate({ shiftId: ref.shift.id, userId: ref.userId!, name: byPerson!.users[p]!.full_name })
+      return
+    }
+    setSpot(ref.kind === 'callout'
+      ? { shiftId: ref.shift.id, kind: 'callout', userId: ref.shift.original_worker_id, shift: ref.shift }
+      : { shiftId: ref.shift.id, kind: 'assigned', userId: ref.shift.assigned_to, shift: ref.shift })
+  }
+  const onPersonOpenClick = (d: number, c: number) => {
+    const ref = byPerson?.openRefs[d]?.[c]
+    if (ref) setSpot({ shiftId: ref.shift.id, kind: ref.shift.assigned_to ? 'extra' : 'open', userId: null, shift: ref.shift })
+  }
+
   const budget = settings?.weekly_hours_budget
   const hours = shifts.filter((s) => s.assigned_to).reduce((n, s) => n + (s.duration_hours || 0), 0)
   const notes = [...(compliance?.overtime ?? []), ...(compliance?.warnings ?? [])]
@@ -199,16 +258,15 @@ export default function ScheduleBuilder() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
         <Button variant="secondary" size="sm" iconOnly icon={ChevronLeft} aria-label="Previous week" onClick={() => setWeek(addDays(weekStart, -7))} />
         <Button variant="secondary" size="sm" disabled={thisWeek} onClick={() => setWeek(new Date())}>This week</Button>
         <Button variant="secondary" size="sm" iconOnly icon={ChevronRight} aria-label="Next week" onClick={() => setWeek(nextWeek)} />
-        <span className="ml-2 font-semibold">{monthDay(weekStart)} – {weekEnd.getMonth() === weekStart.getMonth() ? weekEnd.getDate() : monthDay(weekEnd)}, {weekEnd.getFullYear()}</span>
-        <span className="ml-2 hidden text-small text-ink-subtle 2xl:inline">
-          {cal.spots} spots · {cal.filled} filled · {cal.open} open{budget ? ` · ${Math.round(hours)} of ${budget} budgeted h` : ''}
+        <span className="ml-2 whitespace-nowrap font-semibold">{monthDay(weekStart)} – {weekEnd.getMonth() === weekStart.getMonth() ? weekEnd.getDate() : monthDay(weekEnd)}, {weekEnd.getFullYear()}</span>
+        <span className="ml-2 hidden min-w-0 truncate text-small text-ink-subtle xl:inline">
+          {cal.filled} of {cal.spots} spots filled · {Math.round(hours)}{budget ? ` of ${budget}` : ''} h
         </span>
         <span className="flex-1" />
-        <ShowNamesSwitch on={showNames} onChange={setShowNames} />
         <MoreMenu>
           {(close) => (
             <>
@@ -241,27 +299,49 @@ export default function ScheduleBuilder() {
           The schedule is built from your shift templates (Opening, Mid, Close…). Add them in Shift templates, then build the week.
         </Callout>
       ) : (
-        <div>
-          <div className="hidden md:block">
-            <ScheduleCalendar days={cal.days} now={now} showNames={showNames} hourHeight={fitHourHeight(cal.days)} onWorkerClick={onWorkerClick} onWorkerDrop={onWorkerDrop} />
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <SegmentedControl label="Schedule view" options={VIEWS} value={view} onChange={setView} />
+            <span className="flex-1" />
+            {view === 'hour'
+              ? <span className="hidden md:inline"><ShowNamesSwitch on={showNames} onChange={setShowNames} /></span>
+              : <span className="text-small text-ink-subtle">{byPerson?.people.length ?? 0} people · by name</span>}
           </div>
-          <div className="flex flex-col gap-3 md:hidden">
-            <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1">
-              {cal.days.map((d, i) => (
-                <button
-                  key={d.label} type="button" aria-pressed={i === phoneDay} onClick={() => setPhoneDay(i)}
-                  className={`flex h-12 flex-col items-center justify-center rounded-md text-caption ${i === phoneDay ? 'bg-primary text-on-primary' : d.isToday ? 'bg-primary-soft text-primary-soft-ink' : 'bg-surface-subtle text-ink-muted'}`}
-                >
-                  {d.label}<b className="text-body tabular">{d.date}</b>
-                </button>
-              ))}
+          {view === 'person' && byPerson ? (
+            <div>
+              <PersonSchedule
+                days={byPerson.days} people={byPerson.people} openSpots={byPerson.openSpots} budget={budget}
+                openExpanded={openSpotsPref === 'open'} onOpenExpandedChange={(o) => saveOpenSpots(o ? 'open' : 'closed')}
+                onShiftClick={onPersonShiftClick} onOpenClick={onPersonOpenClick}
+                onEmptyClick={(p, d) => setAddFor({ user: byPerson.users[p]!, date: addDays(weekStart, d), dayIndex: d })}
+              />
+              <PersonScheduleLegend className="mt-3" />
+              <p className="m-0 mt-2 text-caption font-normal text-ink-subtle">Click an empty day to add a shift for that person. Rules are checked before it's saved.</p>
             </div>
-            <ScheduleDayStack day={cal.days[phoneDay]} dayIndex={phoneDay} onWorkerClick={onWorkerClick} />
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <ScheduleCalendarLegend />
-            <span className="hidden text-caption font-normal text-ink-subtle md:inline">Drag a person onto a spot to assign. Rules are checked on drop.</span>
-          </div>
+          ) : (
+            <div>
+              <div className="hidden md:block">
+                <ScheduleCalendar days={cal.days} now={now} showNames={showNames} hourHeight={fitHourHeight(cal.days)} onWorkerClick={onWorkerClick} onWorkerDrop={onWorkerDrop} />
+              </div>
+              <div className="flex flex-col gap-3 md:hidden">
+                <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1">
+                  {cal.days.map((d, i) => (
+                    <button
+                      key={d.label} type="button" aria-pressed={i === phoneDay} onClick={() => setPhoneDay(i)}
+                      className={`flex h-12 flex-col items-center justify-center rounded-md text-caption ${i === phoneDay ? 'bg-primary text-on-primary' : d.isToday ? 'bg-primary-soft text-primary-soft-ink' : 'bg-surface-subtle text-ink-muted'}`}
+                    >
+                      {d.label}<b className="text-body tabular">{d.date}</b>
+                    </button>
+                  ))}
+                </div>
+                <ScheduleDayStack day={cal.days[phoneDay]} dayIndex={phoneDay} onWorkerClick={onWorkerClick} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-4">
+                <ScheduleCalendarLegend />
+                <span className="hidden text-caption font-normal text-ink-subtle md:inline">Drag a person onto a spot to assign. Rules are checked on drop.</span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -302,6 +382,7 @@ export default function ScheduleBuilder() {
 
       <SpotDialog spot={spot} shifts={shifts} users={users} weekStart={week} onClose={() => setSpot(null)} />
       <HolidayDialog holiday={holiday} shifts={shifts} onClose={() => setHoliday(null)} />
+      <AddPersonShiftDialog target={addFor} shifts={shifts} templates={templates} workerTypes={workerTypes} onClose={() => setAddFor(null)} onAdded={refresh} />
       <AddShiftDialog open={adding} weekStart={weekStart} workerTypes={workerTypes} onClose={() => setAdding(false)} onAdded={refresh} />
 
       <Modal

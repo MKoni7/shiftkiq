@@ -19,6 +19,13 @@
   /* Role tint behind shift blocks: set --role on the element. */
   .bg-role-tint { background: color-mix(in srgb, var(--role, var(--role-indigo)) 10%, var(--surface)); }
   [data-theme='dark'] .bg-role-tint { background: color-mix(in srgb, var(--role, var(--role-indigo)) 18%, var(--surface)); }
+  /* Shift chip in Schedule · By person: worker-type colour at 11% (20% in dark). */
+  .bg-role-chip { background: color-mix(in srgb, var(--role, var(--role-indigo)) 11%, var(--surface)); }
+  [data-theme='dark'] .bg-role-chip { background: color-mix(in srgb, var(--role, var(--role-indigo)) 20%, var(--surface)); }
+  /* Today's column in a week table. */
+  .bg-today-col { background: color-mix(in srgb, var(--primary-soft) 45%, var(--surface)); }
+  /* "Unavailable" pill: neutral diagonal stripes. */
+  .bg-stripes { background: repeating-linear-gradient(135deg, var(--surface-subtle) 0 5px, var(--surface) 5px 10px); }
   .sr-only-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 

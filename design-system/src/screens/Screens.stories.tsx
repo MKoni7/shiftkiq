@@ -28,6 +28,8 @@ const Phone = ({ children }: { children: ReactNode }) => (
 export const ManagerTodayDesktop: Story = { name: 'Manager · Today', render: () => <ManagerToday />, parameters: { viewport: { defaultViewport: 'desktop' } } }
 /** Replaces /manager/schedule (ScheduleBuilder.tsx), published week. */
 export const ScheduleBuilderDesktop: Story = { name: 'Manager · Schedule builder', render: () => <ScheduleBuilder /> }
+/** /manager/schedule?view=person: one row per person (PersonSchedule). Sorted by name until the Sort menu lands. */
+export const ScheduleByPersonDesktop: Story = { name: 'Manager · Schedule by person', render: () => <ScheduleBuilder view="person" /> }
 /** Same screen with the "Ask to change" preview open. */
 export const ScheduleBuilderAsk: Story = { name: 'Manager · Schedule builder · Ask to change', render: () => <ScheduleBuilder withPreview /> }
 /** /manager/schedule after Build schedule (algorithmApi.run) — draft review before publish. */

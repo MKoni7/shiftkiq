@@ -1,5 +1,8 @@
-import { parseTime, type CalendarDay, type CalendarWorker, type ShiftTemplateRange } from '../ui'
-import type { Shift, ShiftTemplate, User } from '../types'
+import {
+  parseTime, type CalendarDay, type CalendarWorker, type PersonShift, type PersonScheduleDay, type SchedulePerson, type ShiftTemplateRange,
+} from '../ui'
+import type { OpenSpotReason } from '../api/shifts'
+import type { Shift, ShiftTemplate, TimeOffRequest, User } from '../types'
 import { toISODateString } from './utils'
 
 /** What one person/spot chip in the calendar stands for, so clicks and drops can act on the right shift. */
@@ -169,4 +172,127 @@ export function fitHourHeight(days: CalendarDay[], min = 40, max = 120): number 
     }
   }
   return Math.min(max, Math.ceil(need))
+}
+
+/** What a chip in Schedule · By person stands for. */
+export interface PersonSpotRef {
+  shift: Shift
+  kind: 'assigned' | 'callout' | 'suggested' | 'open'
+  /** The suggested person (kind 'suggested'). */
+  userId?: string
+}
+
+export interface PersonWeek {
+  days: PersonScheduleDay[]
+  people: SchedulePerson[]
+  /** User behind each row. */
+  users: User[]
+  openSpots: PersonShift[][]
+  /** refs[person][day][chip] and openRefs[day][chip] mirror the chips. */
+  refs: PersonSpotRef[][][]
+  openRefs: PersonSpotRef[][]
+}
+
+export interface PersonWeekOptions {
+  today?: string
+  extra?: (date: string) => PersonScheduleDay['extra']
+  /** Approved and pending time off overlapping the week. */
+  timeOff?: TimeOffRequest[]
+  /** Open-spot reasons; each suggestion shows as a "Suggested" chip on that person's row. */
+  openReasons?: OpenSpotReason[]
+}
+
+/**
+ * Turn a week of shifts into PersonSchedule rows (Schedule · By person): one row per schedulable person, sorted by name
+ * for now; each chip's role is the shift's worker type. Open spots (including extra positions on multi-person shifts)
+ * go in the open-spots row.
+ */
+export function buildPersonWeek(
+  weekStart: Date, shifts: Shift[], templates: ShiftTemplate[], users: User[], opts: PersonWeekOptions = {},
+): PersonWeek {
+  const templateNames = new Map(templates.map((t) => [t.id, t.name]))
+  const dates = Array.from({ length: 7 }, (_, i) => { const d = new Date(weekStart); d.setDate(weekStart.getDate() + i); return d })
+  const isoDates = dates.map(toISODateString)
+  const people = users
+    .filter((u) => u.is_active && u.is_schedulable)
+    .sort((a, b) => a.full_name.localeCompare(b.full_name))
+  const row = new Map(people.map((u, i) => [u.id, i]))
+
+  const chip = (s: Shift, state: PersonShift['state']): PersonShift => ({
+    id: `${s.id}:${state}`,
+    role: s.worker_type_name ?? s.title,
+    roleColor: s.worker_type_color,
+    template: (s.template_id && templateNames.get(s.template_id)) || s.title,
+    start: parseTime(s.start_time),
+    end: parseTime(s.end_time, true),
+    state,
+  })
+  const inRange = (r: TimeOffRequest, iso: string) => r.start_date <= iso && iso <= r.end_date
+  const timeOff = opts.timeOff ?? []
+
+  const rows: SchedulePerson[] = people.map((u) => ({
+    id: u.id,
+    name: u.full_name,
+    privilege: u.custom_role && u.custom_role.name.toLowerCase() !== 'staff' ? u.custom_role.name : null,
+    roles: u.worker_type_names?.length ? u.worker_type_names : u.worker_type_name ? [u.worker_type_name] : [],
+    maxHours: u.max_hours_per_week,
+    days: isoDates.map((iso) => ({
+      shifts: [],
+      status: timeOff.some((r) => r.worker_id === u.id && r.status === 'approved' && inRange(r, iso)) ? 'time-off' as const : undefined,
+    })),
+  }))
+  const refs: PersonSpotRef[][][] = people.map(() => isoDates.map(() => []))
+  const openSpots: PersonShift[][] = isoDates.map(() => [])
+  const openRefs: PersonSpotRef[][] = isoDates.map(() => [])
+  const put = (p: number, d: number, c: PersonShift, ref: PersonSpotRef) => {
+    rows[p]!.days[d]!.shifts.push(c)
+    refs[p]![d]!.push(ref)
+  }
+
+  const live = shifts.filter((s) => s.status !== 'cancelled').sort((a, b) => a.start_time.localeCompare(b.start_time))
+  for (const s of live) {
+    const d = isoDates.indexOf(s.date)
+    if (d < 0) continue
+    if (s.call_out_reason && s.original_worker_id && row.has(s.original_worker_id)) {
+      put(row.get(s.original_worker_id)!, d, chip(s, 'callout'), { shift: s, kind: 'callout' })
+    }
+    if (s.assigned_to && row.has(s.assigned_to)) {
+      const askedOff = timeOff.some((r) => r.worker_id === s.assigned_to && r.status === 'pending' && inRange(r, s.date))
+      put(row.get(s.assigned_to)!, d, chip(s, s.call_out_reason ? 'cover' : askedOff ? 'asked-off' : 'assigned'), { shift: s, kind: 'assigned' })
+    } else if (!s.assigned_to) {
+      openSpots[d]!.push(chip(s, 'open'))
+      openRefs[d]!.push({ shift: s, kind: 'open' })
+    }
+  }
+  // Extra positions on multi-person shifts (same role and hours on a day = one group).
+  const groups = new Map<string, Shift[]>()
+  for (const s of live) {
+    const k = `${s.date}|${s.worker_type_id}|${s.start_time}|${s.end_time}`
+    groups.set(k, [...(groups.get(k) ?? []), s])
+  }
+  for (const group of groups.values()) {
+    const primary = group.reduce((a, c) => (c.required_count > a.required_count ? c : a), group[0])
+    const d = isoDates.indexOf(primary.date)
+    if (d < 0) continue
+    for (let n = group.length; n < primary.required_count; n++) {
+      openSpots[d]!.push({ ...chip(primary, 'open'), id: `${primary.id}:${n}` })
+      openRefs[d]!.push({ shift: primary, kind: 'open' })
+    }
+  }
+  for (const o of opts.openReasons ?? []) {
+    const s = live.find((x) => x.id === o.shift_id)
+    const p = o.suggestion && row.get(o.suggestion.worker_id)
+    const d = isoDates.indexOf(o.date)
+    if (!s || p === undefined || p === null || d < 0) continue
+    put(p, d, chip(s, 'proposed'), { shift: s, kind: 'suggested', userId: o.suggestion!.worker_id })
+  }
+
+  return {
+    days: dates.map((date, i) => ({ label: DAY_LABELS[i]!, date: date.getDate(), isToday: opts.today === isoDates[i], extra: opts.extra?.(isoDates[i]!) })),
+    people: rows,
+    users: people,
+    openSpots,
+    openRefs,
+    refs,
+  }
 }

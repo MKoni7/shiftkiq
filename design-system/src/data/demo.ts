@@ -4,6 +4,7 @@
  */
 import type { AssistantPreview } from '../components/AssistantPanel'
 import type { HoursRow } from '../components/HoursList'
+import type { PersonDay, PersonScheduleDay, PersonShift, SchedulePerson } from '../components/PersonSchedule'
 import type { CalendarDay, CalendarWorker } from '../components/ScheduleCalendar'
 import type { ShiftTemplateRange } from '../lib/templates'
 
@@ -110,4 +111,49 @@ export const activity = [
   { id: 'a3', when: 'Tue 2:00 PM', text: 'Next week drafted with Fair hours: 45 of 49 spots filled.' },
   { id: 'a4', when: 'Tue 8:00 AM', text: 'Reminded 4 people whose availability ends Oct 20.' },
   { id: 'a5', when: 'Thu, Oct 1', text: 'Minimum wage is now $17.95/h. 2 pay rates are below it.' },
+]
+
+// ─── Schedule · By person (week of Oct 5). Same week as calendarThisWeek, one row per person, sorted by name for now. ───
+const TPL: Record<string, [string, number, number]> = {
+  open: ['Opening', 6, 14], mid: ['Mid', 14, 20], close: ['Close', 20, 24],
+  brunch: ['Brunch', 8, 15], aft: ['Afternoon', 15, 20],
+}
+/** 'role|template|state' → PersonShift ('-' = off, 'U' = unavailable, 'T' = time off) */
+function ps(spec: string): PersonShift {
+  const [r, t, state] = spec.split('|')
+  const [role, roleColor] = ROLE[r!]!
+  const [template, start, end] = TPL[t!]!
+  return { role, roleColor, template, start, end, state: (state || 'assigned') as PersonShift['state'] }
+}
+function pday(spec: string): PersonDay {
+  if (spec === '-') return { shifts: [] }
+  if (spec === 'U') return { shifts: [], status: 'unavailable' }
+  if (spec === 'T') return { shifts: [], status: 'time-off' }
+  return { shifts: spec.split(',').map(ps) }
+}
+function person(name: string, privilege: string | null, roles: string, maxHours: number, days: string[]): SchedulePerson {
+  return { id: name, name, privilege, roles: roles.split(' · '), maxHours, days: days.map(pday) }
+}
+
+export const personDaysThisWeek: PersonScheduleDay[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  .map((label, i) => ({ label, date: 5 + i, isToday: i === 2 }))
+
+export const peopleThisWeek: SchedulePerson[] = [
+  person('Ana Kim', 'Key holder', 'Cashier', 44, ['cash|open', 'cash|open', 'cash|mid|cover', 'cash|mid', 'cash|open', '-', 'cash|brunch']),
+  person('Dev Rao', null, 'Grill · Prep', 24, ['grill|close', 'grill|close', 'grill|close', 'grill|mid', '-', '-', 'U']),
+  person('Jordan Lee', null, 'Cashier', 24, ['-', 'cash|mid', 'cash|mid|callout', '-', 'cash|mid', '-', '-']),
+  person('Kai Wong', null, 'Cashier · Dish', 32, ['-', '-', 'cash|open', 'cash|open', '-', 'cash|brunch', '-']),
+  person('Lena Ortiz', 'Shift lead', 'Shift lead · Prep · Cashier', 32, ['-', '-', 'lead|open', 'lead|open', '-', 'lead|brunch', '-']),
+  person('Leo Fischer', null, 'Dish', 16, ['dish|close', '-', 'dish|close', '-', 'T', '-', 'dish|close']),
+  person('Marcus Patel', null, 'Cashier · Grill', 24, ['cash|mid', '-', '-', '-', '-', 'grill|close|proposed', 'cash|aft']),
+  person('Mia Tran', null, 'Prep', 32, ['-', '-', 'prep|open', '-', 'prep|open', 'prep|brunch', 'U']),
+  person('Owen Clarke', null, 'Prep · Dish', 32, ['prep|open', 'prep|open', '-', 'prep|open', '-', '-', 'U']),
+  person('Priya Shah', null, 'Grill', 20, ['-', '-', '-', 'grill|close', 'grill|close', 'grill|aft|asked-off', 'U']),
+  person('Sam Nair', null, 'Dish', 16, ['-', 'dish|close', '-', 'dish|close', 'U', 'dish|close', '-']),
+  person('Sarah Lee', 'Shift lead', 'Grill · Cashier', 32, ['grill|mid', 'grill|mid', 'grill|mid', '-', 'grill|mid', '-', 'grill|aft']),
+  person('Tom Brooks', 'Supervisor', 'Shift lead · Cashier · Prep', 40, ['lead|open', 'lead|open', '-', '-', 'lead|open', '-', 'lead|brunch']),
+]
+
+export const openSpotsByDayThisWeek: PersonShift[][] = [
+  [], [], [], [], [ps('dish|close')], [ps('cash|aft'), ps('grill|close')], [ps('prep|brunch'), ps('grill|close')],
 ]
