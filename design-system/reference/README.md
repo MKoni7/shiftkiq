@@ -10,10 +10,10 @@ so this folder brings it into the repo:
 
 | Screen | Picture | Source | Status |
 |---|---|---|---|
-| Manager · Today | `screens/Main.png` | `canvas/Main.dc.html` | In the plan (3a) |
-| Schedule · By hour | `screens/Schedule.png` | `canvas/Schedule.dc.html` | In the plan (3b). **New:** By hour / By person switch above the calendar |
-| Schedule · By person | `screens/ScheduleByPerson.png`, `-dark.png`, `-sort-menu-open.png` | `canvas/ScheduleByPerson.dc.html` | **New (spec below)** |
-| Review a built week | `screens/Review.png` | `canvas/Review.dc.html` | In the plan (3c) |
+| Manager · Today | `screens/Main.png` | `canvas/Main.dc.html` | Built (3a) |
+| Schedule · By hour | `screens/Schedule.png` | `canvas/Schedule.dc.html` | Built (3b). **New:** By hour / By person switch above the calendar |
+| Schedule · By person | `screens/ScheduleByPerson.png`, `-dark.png`, `-sort-menu-open.png` | `canvas/ScheduleByPerson.dc.html` | Built (3g, spec below) |
+| Review a built week | `screens/Review.png` | `canvas/Review.dc.html` | Built (3c) |
 | Worker · Home | `screens/WorkerHome.png` | `canvas/WorkerHome.dc.html` | In the plan (3d) |
 | Worker · Change a shift | `screens/WorkerSwap.png` | `canvas/WorkerSwap.dc.html` | In the plan (3e) |
 | Manager · Approvals (phone) | `screens/ManagerApprovals.png` | `canvas/ManagerApprovals.dc.html` | In the plan (3f) |

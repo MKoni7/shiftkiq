@@ -1,5 +1,7 @@
 # Implementation plan: bringing the redesign into `frontend/`
 
+> **Status (Nov 10, 2026):** Phases 1 and 2 are done; in Phase 3, 3a, 3b, 3c and 3g are built. Next: 3d, 3e, 3f.
+>
 > **Status (Oct 15, 2026):** Phase 1 is done. The components were copied into `frontend/src/ui/`. Since then the
 > schedule view changed to the approved **hour-by-hour calendar with shift-template outlines** (`ScheduleCalendar`), and
 > templates may no longer overlap. Before continuing:
@@ -130,20 +132,37 @@ The owner splits each day into templates that run **back to back**. If Opening e
   until they're fixed. Until then the calendar still renders, and the component logs a warning in development.
 - Hours budget, overtime and the scheduler are unaffected: they already work per shift.
 
-### 3c. Manager · Review a built week (same route, draft state)
-Story: *Screens / Manager · Review a built week*.
+### 3c. Manager · Review a built week: `/manager/schedule?week=…` while the week is a draft
+Story: *Screens / Manager · Review a built week*. Built in `components/schedule/ReviewWeek.tsx` (Nov 2026), with
+`lib/review.ts` for the diff and hours.
 
-- Shown when the week's schedule is a draft, or right after `algorithmApi.run`.
-- **Calendar:** the same `ScheduleCalendar` and Show shift names switch.
-  - Workers who differ from last week are `state: 'proposed'` (dashed indigo, "New"). Diff against the previous week's
-    shifts by template, day and person.
-  - Holiday badge on the day header (`extra`), from the holidays API.
-- **Strategy:** a `SegmentedControl` fed by `algorithmApi.listAlgorithms()` (keys and labels from the server). "Rebuild" re-runs.
-  Rebuilding a published week opens the existing confirmation, as a `Modal`.
-- **Hours per person:** from the algorithm result's per-worker hours. Use `max_hours_per_week` / `min_hours_per_week` as the target.
-- **Why N are open:** `unfilled_reason`, titled "Day Template · Role · hours".
-- **Sticky footer:** Publish calls `scheduleApi.publish(id)`. Discard deletes the draft. Publish is disabled while
-  `ComplianceBadge.issues > 0`, with the reason shown next to it.
+- **When:** the week's schedule is a draft (right after Build next week or Rebuild, or any later visit). A published
+  schedule for the same week wins over stray drafts. `?mode=edit` opens the draft in the normal builder instead
+  (assistant, By person, More); the builder then shows "This week is a draft" with **Review and publish**.
+- **Top bar:** back arrow (leaves the review and keeps the draft), title, Draft badge, labour rules badge. Pages set the
+  arrow and the sticky footer through `usePageHeader({ leading, footer })`; on phones the footer sits above the TabBar
+  (`AppShell footerClassName`).
+- **Banner:** "Shiftkiq built this week with {strategy}" and "33 of 63 spots filled · 30 open · 129 of 180 budgeted h ·
+  20 changes from last week, shown dashed". A `SegmentedControl` of `algorithmApi.listAlgorithms()`; the button reads
+  "Rebuild" or "Rebuild with {strategy}" and re-runs `algorithmApi.run` with the draft's `schedule_id`.
+- **Calendar:** the same `ScheduleCalendar` (`WeekCalendar`: day picker under 768px) and Show shift names switch.
+  - People who differ from last week are `state: 'proposed'` ("New"). The diff key is day, template outline and person
+    (`lastWeekKeys()` reads last week's calendar, so hand-made shifts land in the same outline). If nobody was scheduled
+    last week, nothing is dashed and the banner says there's nothing to compare with.
+  - Holiday badge on the day header, and a note under the legend per holiday: "Mon, Nov 23 is X: 4 people working it."
+  - Clicking a person or open spot opens the same spot panel as the builder.
+- **Hours per person:** `HoursList` of scheduled hours against `max_hours_per_week`, with one sentence: within N h of
+  the target (or who has the most room), who is past their maximum or under `min_hours_per_week`, and whether anyone
+  goes past 44 h.
+- **Why N are open:** `GET /shifts/open/reasons`. N counts spots, not shift rows: the endpoint groups shifts like the
+  calendar (day, template, role, hours) and returns `open_count` per slot, so a slot asking for 3 Grill with 1 filled
+  gets one row "2 open". `can_post` is false when the row points at the filled shift (an offer adds a position there).
+  "Post open spots when published" is a toggle; Publish then posts each postable row to the people who can take it.
+- **Sticky footer:** "Nothing is sent until you publish. N people will get their schedule." **Discard draft** (Modal,
+  `DELETE /schedules/{id}?discard_shifts=true`: the build's shifts go, hand-made and swapped/bid/clocked ones stay),
+  **Save for later**, **Publish to workers** (`scheduleApi.publish`). Publish is disabled while the compliance report
+  has violations, and the sentence becomes the reason. On phones the buttons read Discard / Save for later / Publish
+  and the sentence shows only when publishing is blocked.
 
 ### 3d. Worker · Home on phones: `/worker/dashboard` (`pages/worker/WorkerDashboard.tsx`)
 Story: *Screens / Worker · Home (phone)*.
