@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shiftkiq · Today</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/shiftkiq/tokens.css">
+<link rel="stylesheet" href="ds/shiftkiq/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:var(--primary)}a:hover{color:var(--primary-hover)}
+.sh-app{display:flex;min-height:1040px;background:var(--canvas)}
+.sh-main{flex-grow:1;min-width:0;display:flex;flex-direction:column}
+.sh-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}
+.sh-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media (max-width:1100px){.sh-cols{grid-template-columns:minmax(0,1fr)}.sh-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:860px){.sh-side{display:none}.sh-stats{grid-template-columns:minmax(0,1fr)}}
+</style>
+</helmet>
+<div class="sk-root sh-app" data-theme="{{theme}}" style="color: var(--ink)">
+
+<aside class="sk-sidebar sh-side" style="flex-shrink: 0">
+<div class="sk-sidebar__brand"><span class="sk-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>Shiftkiq<span class="sk-sidebar__org">Main St</span></div>
+<nav class="sk-nav" aria-label="Main">
+<div class="sk-nav__group">Schedule</div>
+<a class="sk-nav__item" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>Today</a>
+<a class="sk-nav__item" href="Schedule.dc.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Schedule</a>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8"></path></svg>Shift templates</a>
+<div class="sk-nav__group">Requests</div>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"></path></svg>Swaps and time off<span class="sk-nav__count">3</span></a>
+<div class="sk-nav__group">Team</div>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>People</a>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4M12 14l3-3"></path><circle cx="12" cy="14" r="8"></circle></svg>Time clock</a>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg>Messages<span class="sk-nav__count">5</span></a>
+<div class="sk-nav__group">Settings</div>
+<a class="sk-nav__item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></svg>Scheduling rules</a>
+</nav>
+</aside>
+
+<div class="sh-main">
+<header class="sk-topbar">
+<p class="sk-topbar__title" style="margin: 0">Today · Wed, Oct 7</p>
+<div class="sk-topbar__actions">
+<button class="sk-iconbtn" aria-label="Messages, 5 unread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path></svg><span class="sk-iconbtn__count">5</span></button>
+<button class="sk-iconbtn" aria-label="Notifications, 2 unread"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span class="sk-iconbtn__count">2</span></button>
+<span class="sk-avatar" style="margin-left: 8px">MR</span>
+</div>
+</header>
+
+<main style="padding: 32px; display: flex; flex-direction: column; gap: 24px; max-width: 1192px; width: 100%; box-sizing: border-box">
+
+<div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+<div style="flex-grow: 1">
+<h1 style="margin: 0; font-size: 28px; line-height: 34px; font-weight: 650; letter-spacing: -0.02em">Good morning, Maya</h1>
+<p style="margin: 6px 0 0; font-size: 15px; line-height: 22px; color: var(--ink-muted)">Shiftkiq handled 14 things since yesterday. 3 need your decision.</p>
+</div>
+<a class="sk-btn sk-btn--secondary" href="Schedule.dc.html" style="text-decoration: none">Open this week</a>
+<a class="sk-btn sk-btn--primary" href="Review.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0zM20 3v4M22 5h-4"></path></svg>Review next week's draft</a>
+</div>
+
+<div class="sh-stats">
+<div class="sk-card sk-stat"><div class="sk-stat__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></div><div><p class="sk-stat__label">Shifts this week</p><p class="sk-stat__value">49</p><p class="sk-stat__delta">44 filled · 5 open</p></div></div>
+<div class="sk-card sk-stat"><div class="sk-stat__icon" style="background: var(--warning-soft); color: var(--warning)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01"></path></svg></div><div><p class="sk-stat__label">Need your decision</p><p class="sk-stat__value">3</p><p class="sk-stat__delta">1 time off · 1 open · 1 swap</p></div></div>
+<div class="sk-card sk-stat"><div class="sk-stat__icon" style="background: var(--success-soft); color: var(--success)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 7 13.5 15.5 8.5 10.5 2 17M16 7h6v6"></path></svg></div><div><p class="sk-stat__label">Hours vs budget</p><p class="sk-stat__value">274 h</p><p class="sk-stat__delta">of 300 h budgeted</p></div></div>
+<div class="sk-card sk-stat"><div class="sk-stat__icon" style="background: var(--success-soft); color: var(--success)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zM9 12l2 2 4-4"></path></svg></div><div><p class="sk-stat__label">Labour rules</p><p class="sk-stat__value">OK</p><p class="sk-stat__delta">2 things to know</p></div></div>
+</div>
+
+<div class="sh-cols">
+<div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+
+<section class="sk-card">
+<header class="sk-card__head"><h2 class="sk-card__title">Needs your decision</h2><span class="sk-badge sk-badge--warning" style="margin-left: auto">3 waiting</span></header>
+
+<div style="display: flex; gap: 16px; padding: 20px; border-bottom: 1px solid var(--border)">
+<span class="sk-avatar sk-avatar--lg">PS</span>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-weight: 600">Priya Shah asks for Saturday off</span><span class="sk-badge sk-badge--info">Time off</span></div>
+<p style="margin: 0; color: var(--ink-muted)">Sat, Oct 10 · her Grill shift 3:00 – 8:00 PM. Dev Rao can cover it with no overtime, and every rule still passes.</p>
+<div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap"><button class="sk-btn sk-btn--primary sk-btn--sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Approve and give shift to Dev</button><button class="sk-btn sk-btn--secondary sk-btn--sm">Approve, leave shift open</button><button class="sk-btn sk-btn--ghost sk-btn--sm">Decline</button></div>
+</div>
+</div>
+
+<div style="display: flex; gap: 16px; padding: 20px; border-bottom: 1px solid var(--border)">
+<span class="sk-stat__icon" style="width: 40px; height: 40px; background: var(--warning-soft); color: var(--warning)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"></path></svg></span>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-weight: 600">Sat 8:00 PM – 12:00 AM Grill is still open</span><span class="sk-badge sk-badge--warning">Open shift</span></div>
+<p style="margin: 0; color: var(--ink-muted)">All 3 Grill staff are unavailable: 2 not available then, 1 already working at that time. Marcus Patel works Cashier but is cross-trained on Grill and free Saturday night, with no overtime.</p>
+<div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap"><button class="sk-btn sk-btn--primary sk-btn--sm">Offer to Marcus</button><button class="sk-btn sk-btn--secondary sk-btn--sm">Post to everyone eligible</button></div>
+</div>
+</div>
+
+<div style="display: flex; gap: 16px; padding: 20px">
+<span class="sk-stat__icon" style="width: 40px; height: 40px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"></path></svg></span>
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-weight: 600">Ana Kim wants to swap with Jordan Lee</span><span class="sk-badge sk-badge--info">Swap</span></div>
+<p style="margin: 0; color: var(--ink-muted)">Thu, Oct 8 · Cashier 2:00 – 8:00 PM. Every rule passes. It needs you only because the shift starts in less than 48 h.</p>
+<div style="display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap"><button class="sk-btn sk-btn--primary sk-btn--sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>Approve swap</button><button class="sk-btn sk-btn--ghost sk-btn--sm">Decline</button></div>
+</div>
+</div>
+</section>
+
+<section class="sk-card">
+<header class="sk-card__head"><h2 class="sk-card__title">On the floor today</h2><span style="margin-left: auto; font-size: 13px; color: var(--ink-subtle)">7 working · 3 clocked in</span></header>
+<div style="display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border)"><span class="sk-person" style="flex-grow: 1"><span class="sk-avatar">KW</span><span><span class="sk-person__name">Kai Wong</span><br><span class="sk-person__meta"><span class="sk-dot" style="--role: var(--role-teal)"></span> Cashier · 6:00 AM – 2:00 PM</span></span></span><span class="sk-badge sk-badge--success">Clocked in 5:58 AM</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border)"><span class="sk-person" style="flex-grow: 1"><span class="sk-avatar">LO</span><span><span class="sk-person__name">Lena Ortiz</span><br><span class="sk-person__meta"><span class="sk-dot" style="--role: var(--role-indigo)"></span> Shift lead · 6:00 AM – 2:00 PM</span></span></span><span class="sk-badge sk-badge--success">Clocked in 5:57 AM</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--border)"><span class="sk-person" style="flex-grow: 1"><span class="sk-avatar">AK</span><span><span class="sk-person__name">Ana Kim</span><br><span class="sk-person__meta"><span class="sk-dot" style="--role: var(--role-teal)"></span> Cashier · 2:00 – 8:00 PM · covering Jordan</span></span></span><span class="sk-badge">Starts at 2:00 PM</span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px"><span class="sk-person" style="flex-grow: 1"><span class="sk-avatar">DR</span><span><span class="sk-person__name">Dev Rao</span><br><span class="sk-person__meta"><span class="sk-dot" style="--role: var(--role-amber)"></span> Grill · 8:00 PM – 12:00 AM</span></span></span><span class="sk-badge">Starts at 8:00 PM</span></div>
+</div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 24px; min-width: 0">
+<section class="sk-assistant">
+<header class="sk-assistant__head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0zM20 3v4M22 5h-4"></path></svg>Ask Shiftkiq to change something</header>
+<form class="sk-assistant__form" style="flex-direction: column"><label for="ask" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Request</label><input id="ask" class="sk-input" placeholder="e.g. Give Sarah Friday off and keep the grill covered"></form>
+<div class="sk-prompts"><button class="sk-prompt" type="button">Fill the open shifts</button><button class="sk-prompt" type="button">Dev can't work Sunday</button><button class="sk-prompt" type="button">Cut 10 h of Prep next week</button></div>
+</section>
+
+<section class="sk-card">
+<header class="sk-card__head"><h2 class="sk-card__title">Handled for you</h2><a href="#" style="margin-left: auto; font-size: 13px; font-weight: 500">Activity log</a></header>
+<ol style="list-style: none; margin: 0; padding: 8px 20px 16px; display: flex; flex-direction: column">
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border)"><span style="width: 64px; flex-shrink: 0; font-size: 12px; line-height: 20px; color: var(--ink-subtle)">7:02 AM</span><span style="font-size: 14px; line-height: 20px">Jordan called out sick. <b style="font-weight: 600">Ana Kim</b> accepted his Cashier shift.</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border)"><span style="width: 64px; flex-shrink: 0; font-size: 12px; line-height: 20px; color: var(--ink-subtle)">Tue 9:40 PM</span><span style="font-size: 14px; line-height: 20px">Swap approved automatically: Dev and Sarah, Mon Grill. All rules passed.</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border)"><span style="width: 64px; flex-shrink: 0; font-size: 12px; line-height: 20px; color: var(--ink-subtle)">Tue 2:00 PM</span><span style="font-size: 14px; line-height: 20px">Next week drafted with Fair hours: 45 of 49 shifts filled.</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border)"><span style="width: 64px; flex-shrink: 0; font-size: 12px; line-height: 20px; color: var(--ink-subtle)">Tue 8:00 AM</span><span style="font-size: 14px; line-height: 20px">Reminded 4 people whose availability ends Oct 20.</span></li>
+<li style="display: flex; gap: 12px; padding: 12px 0"><span style="width: 64px; flex-shrink: 0; font-size: 12px; line-height: 20px; color: var(--ink-subtle)">Thu, Oct 1</span><span style="font-size: 14px; line-height: 20px">Minimum wage is now $17.95/h. <a href="#">2 pay rates</a> are below it.</span></li>
+</ol>
+</section>
+</div>
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { theme: this.props.dark ? 'dark' : 'light' };
+  }
+}
+</script>
+</body>
+</html>
