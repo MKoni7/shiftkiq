@@ -167,6 +167,35 @@ def test_open_shift_reasons_for_the_schedule(client, make, db):
     assert client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(priya)).status_code == 403
 
 
+def test_open_reasons_count_spots_left_on_a_partly_filled_slot(client, make, db):
+    org, grill, mgr, priya, dev = _team(client, make, db)
+    tmpl = make.template(org, "Close", 5, time(15), time(20), [(grill, 3)])
+    sat = _shift(db, org, grill, 5, who=priya.id)
+    sat.template_id, sat.required_count = tmpl.id, 3
+    db.commit()
+    r = client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(mgr))
+    assert r.status_code == 200, r.text
+    [row] = r.json()
+    assert row["open_count"] == 2
+    assert row["shift_id"] == sat.id and row["can_post"] is False
+    assert row["suggestion"]["worker_id"] == dev.id  # Priya is already on it
+
+
+def test_open_reasons_skip_filled_groups_and_point_at_the_open_row(client, make, db):
+    org, grill, mgr, priya, dev = _team(client, make, db)
+    _shift(db, org, grill, 2, who=priya.id)
+    wed_open = _shift(db, org, grill, 2)
+    for s in db.query(Shift).filter(Shift.date == WEEK + timedelta(days=2)):
+        s.required_count = 2
+    db.commit()
+    [row] = client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(mgr)).json()
+    assert row["shift_id"] == wed_open.id and row["open_count"] == 1 and row["can_post"] is True
+    # Fill it: nothing is open any more.
+    wed_open.assigned_to, wed_open.status = dev.id, "assigned"
+    db.commit()
+    assert client.get("/api/shifts/open/reasons", params={"week_start": str(WEEK)}, headers=auth(mgr)).json() == []
+
+
 def test_discarding_a_draft_removes_what_the_build_made(client, make, db):
     from app.models import ScheduleDraft
     org, grill, mgr, priya, dev = _team(client, make, db)

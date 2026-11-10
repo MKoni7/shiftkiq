@@ -121,6 +121,7 @@ function PortalShell({ nav, tabs, drawer = true, tag, base }: PortalLayoutProps)
       <TopBar
         title={title}
         status={header.status}
+        leading={header.leading}
         messages={counts.messages}
         notifications={notifications}
         userName={user?.full_name}
@@ -138,7 +139,12 @@ function PortalShell({ nav, tabs, drawer = true, tag, base }: PortalLayoutProps)
 
   return (
     <>
-      <AppShell sidebar={<div className="sticky top-0 flex h-screen">{sidebar()}</div>} topbar={topbar}>
+      <AppShell
+        sidebar={<div className="sticky top-0 flex h-screen">{sidebar()}</div>}
+        topbar={topbar}
+        footer={header.footer}
+        footerClassName={tabs ? 'bottom-16 lg:bottom-0' : undefined}
+      >
         <Outlet />
         {/* Room for the fixed TabBar on phones */}
         {tabs && <div aria-hidden className="h-16 shrink-0 lg:hidden" />}

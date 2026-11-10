@@ -305,25 +305,43 @@ def open_shift_reasons(
 
     For weeks the algorithm didn't just build (its result carries unfilled_reason itself). Runs the
     scheduler's eligibility check per open shift. Titles read "Sat Close · Grill · 8 PM – 12 AM".
+
+    Shifts are grouped like the calendar groups them (day, template, role, hours), so a template slot that
+    needs 3 Grill and has 1 gets one row with `open_count` 2, even though its shift row is "assigned".
+    `shift_id` is an unassigned shift in the group when there is one (`can_post`: it can be posted for
+    pickup), otherwise the filled shift, which an offer adds a position to.
     """
     week = cover.monday(week_start)
     org_id = current_user.organization_id
-    shifts = (
+    week_shifts = (
         db.query(Shift).filter(
-            Shift.organization_id == org_id, Shift.status == "open", Shift.assigned_to.is_(None),
+            Shift.organization_id == org_id, Shift.status != "cancelled",
             Shift.date >= week, Shift.date <= week + timedelta(days=6),
         ).order_by(Shift.date, Shift.start_time).all()
     )
-    if not shifts:
+    groups: dict = {}
+    for s in week_shifts:
+        key = (s.date, s.template_id or s.title, s.worker_type_id, s.start_time, s.end_time)
+        groups.setdefault(key, []).append(s)
+    open_groups = []
+    for group in groups.values():
+        needed = max(max(g.required_count or 1 for g in group), len(group))
+        taken = [g for g in group if g.assigned_to]
+        if needed - len(taken) <= 0:
+            continue
+        unassigned = [g for g in group if not g.assigned_to and g.status == "open"]
+        rep = unassigned[0] if unassigned else max(group, key=lambda g: g.required_count or 1)
+        open_groups.append((rep, needed - len(taken), {g.assigned_to for g in taken}, bool(unassigned)))
+    if not open_groups:
         return []
     names = {t.id: t.name for t in db.query(ShiftTemplate).filter(ShiftTemplate.organization_id == org_id)}
     ctx, state = cover.week_state(db, org_id, week)
     out = []
-    for s in shifts:
+    for s, open_count, on_it, can_post in open_groups:
         role = s.worker_type_rel.name if s.worker_type_rel else "Shift"
         block = names.get(s.template_id) or s.title
         hours = f"{tr.format_hour(tr.parse_time(s.start_time))} – {tr.format_hour(tr.parse_time(s.end_time, is_end=True))}"
-        who, reasons, no_ot = cover.best_cover(s, ctx, state, exclude=set())
+        who, reasons, no_ot = cover.best_cover(s, ctx, state, exclude=on_it)
         if who:
             others = f"{sum(reasons.values())} other {role} staff can't: {cover.reasons_text(reasons)}. " if reasons else ""
             reason = f"{others}{who.full_name} is free then{', with no overtime' if no_ot else ''}."
@@ -338,7 +356,9 @@ def open_shift_reasons(
             "title": f"{s.date.strftime('%a')} {block} · {role} · {hours}",
             "role": role,
             "role_color": s.worker_type_rel.color if s.worker_type_rel else None,
-            "is_open_for_pickup": bool(s.is_open_for_pickup),
+            "open_count": open_count,
+            "can_post": can_post,
+            "is_open_for_pickup": bool(s.is_open_for_pickup) if can_post else False,
             "reason": reason,
             "suggestion": suggestion,
         })

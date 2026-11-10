@@ -7,7 +7,8 @@ export const scheduleApi = {
     api.post<ScheduleDraft>('/schedules/', { week_start }).then((r) => r.data),
   get: (id: string) => api.get<ScheduleDraft>(`/schedules/${id}`).then((r) => r.data),
   publish: (id: string) => api.post(`/schedules/${id}/publish`).then((r) => r.data),
-  remove: (id: string) => api.delete(`/schedules/${id}`),
+  /** Delete a draft; `discard_shifts` also removes the shifts its build made (kept: swaps, bids, clock-ins). */
+  remove: (id: string, discard_shifts = false) => api.delete(`/schedules/${id}`, { params: { discard_shifts } }),
 }
 
 export const algorithmApi = {

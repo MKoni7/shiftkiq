@@ -63,6 +63,10 @@ export interface OpenSpotReason {
   title: string
   role: string
   role_color: string | null
+  /** Spots still needed in this slot (a template slot can ask for several people). */
+  open_count: number
+  /** `shift_id` is an unfilled row that can be posted for pickup (false: it's the filled row; an offer adds a position). */
+  can_post: boolean
   is_open_for_pickup: boolean
   reason: string
   suggestion: { label: string; worker_id: string; note: string } | null

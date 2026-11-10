@@ -15,31 +15,21 @@ import ComplianceBadge, { useWeekCompliance } from '../../components/schedule/Co
 import SpotDialog from '../../components/schedule/SpotDialog'
 import HolidayDialog from '../../components/schedule/HolidayDialog'
 import AddShiftDialog from '../../components/schedule/AddShiftDialog'
+import WeekCalendar, { ShowNamesSwitch } from '../../components/schedule/WeekCalendar'
+import ReviewWeek from '../../components/schedule/ReviewWeek'
 import AddPersonShiftDialog, { type AddPersonShiftTarget } from '../../components/schedule/AddPersonShiftDialog'
 import { usePageHeader } from '../../components/layout/PageHeader'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { buildCalendarWeek, buildPersonWeek, fitHourHeight, isPersonSort, PERSON_SORTS, type PersonSort, type SpotRef } from '../../lib/calendar'
+import { buildCalendarWeek, buildPersonWeek, isPersonSort, PERSON_SORTS, type PersonSort, type SpotRef } from '../../lib/calendar'
 import { getApiError, getMondayOfWeek, toISODateString } from '../../lib/utils'
 import { showToast } from '../../lib/toast'
 import {
-  Badge, Button, Callout, Card, CardHeader, Modal, PersonSchedule, PersonScheduleLegend, RoleDot, ScheduleCalendar,
-  ScheduleCalendarLegend, ScheduleDayStack, SegmentedControl, type WorkerRef,
+  Badge, Button, Callout, Card, CardHeader, Modal, PersonSchedule, PersonScheduleLegend, RoleDot,
+  ScheduleCalendarLegend, SegmentedControl, type WorkerRef,
 } from '../../ui'
 
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
 const monthDay = (d: Date) => d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })
-
-/** Toggle that shows template names on every outline (touch screens can't hover). Same as the story's. */
-export function ShowNamesSwitch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={() => onChange(!on)} className="inline-flex h-8 items-center gap-2 px-1 text-small font-medium text-ink-muted">
-      <span aria-hidden className={`relative h-[18px] w-[30px] rounded-full transition-colors ${on ? 'bg-primary' : 'bg-border-strong'}`}>
-        <span className={`absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-transform ${on ? 'translate-x-3' : ''}`} />
-      </span>
-      Show shift names
-    </button>
-  )
-}
 
 /** Small menu for the toolbar's "More" button; closes on outside click and Esc. */
 function MoreMenu({ children }: { children: (close: () => void) => React.ReactNode }) {
@@ -160,7 +150,6 @@ export default function ScheduleBuilder() {
   const [confirmRebuild, setConfirmRebuild] = useState(false)
   const [adding, setAdding] = useState(false)
   const [addFor, setAddFor] = useState<AddPersonShiftTarget | null>(null)
-  const [phoneDay, setPhoneDay] = useState(() => (new Date().getDay() + 6) % 7)
   const [problem, setProblem] = useState<string | null>(null)
 
   const { data: shifts = [], isLoading } = useQuery({
@@ -181,7 +170,12 @@ export default function ScheduleBuilder() {
   const { data: compliance } = useWeekCompliance(week)
   const { data: timeOff = [] } = useQuery({ queryKey: ['time-off', 'all'], queryFn: () => timeOffApi.listAll(), enabled: view === 'person' })
 
-  const schedule = schedules.find((s) => s.week_start === week)
+  // A week can have a published schedule and stray drafts (older builds); the published one wins.
+  const weekSchedules = schedules.filter((s) => s.week_start === week)
+  const schedule = weekSchedules.find((s) => s.status === 'published') ?? weekSchedules.find((s) => s.status === 'draft')
+  // A draft week opens as Review a built week (3c) unless the manager chose to edit it in the builder.
+  const reviewing = schedule?.status === 'draft' && params.get('mode') !== 'edit'
+  const setMode = (edit: boolean) => setParams((p) => { const next = new URLSearchParams(p); if (edit) next.set('mode', 'edit'); else next.delete('mode'); return next })
   const holidayByDate = new Map(holidays.map((h) => [h.date, h]))
   const today = toISODateString(new Date())
   const now = new Date().getHours() + new Date().getMinutes() / 60
@@ -209,7 +203,7 @@ export default function ScheduleBuilder() {
     },
   }) : null, [view, weekStart, shifts, templates, users, today, timeOff, openReasons, holidays, personSort]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  usePageHeader({
+  usePageHeader(reviewing ? null : {
     title: `Week of ${monthDay(weekStart)}`,
     status: (
       <div className="hidden items-center gap-2 sm:flex">
@@ -219,7 +213,7 @@ export default function ScheduleBuilder() {
         <ComplianceBadge weekStart={week} />
       </div>
     ),
-  }, [week, schedule?.status, shifts.length])
+  }, [week, schedule?.status, shifts.length, reviewing])
 
   const refresh = () => {
     for (const k of ['shifts', 'open-reasons', 'compliance', 'manager-decisions', 'schedules']) qc.invalidateQueries({ queryKey: [k] })
@@ -232,7 +226,7 @@ export default function ScheduleBuilder() {
   const postAll = useMutation({
     mutationFn: async () => {
       let n = 0
-      for (const o of openReasons.filter((r) => !r.is_open_for_pickup)) n += (await managerApi.postShift(o.shift_id)).notified
+      for (const o of openReasons.filter((r) => r.can_post && !r.is_open_for_pickup)) n += (await managerApi.postShift(o.shift_id)).notified
       return n
     },
     onSuccess: (n) => { refresh(); showToast(`Posted to the team. ${n} notification${n === 1 ? '' : 's'} sent to people who can take them`) },
@@ -269,6 +263,26 @@ export default function ScheduleBuilder() {
 
   if (isLoading) return <PageLoader />
 
+  const thisWeek = week === toISODateString(getMondayOfWeek(new Date()))
+
+  if (reviewing && schedule) {
+    return (
+      <>
+        <ReviewWeek
+          weekStart={weekStart} schedule={schedule} onSpot={setSpot}
+          onLeave={() => {
+            // Back to this week; if the draft is this week, open it in the builder instead.
+            if (thisWeek) setMode(true)
+            else setWeek(new Date())
+            showToast(`Draft for the week of ${monthDay(weekStart)} saved. Publish it when you're ready`)
+          }}
+          onEdit={() => setMode(true)}
+        />
+        <SpotDialog spot={spot} shifts={shifts} users={users} weekStart={week} onClose={() => setSpot(null)} />
+      </>
+    )
+  }
+
   const onWorkerClick = (d: number, b: number, w: number) => setSpot(cal.refs[d]?.[b]?.[w] ?? null)
   const onWorkerDrop = (from: WorkerRef, to: WorkerRef) => {
     const source = cal.refs[from.day]?.[from.block]?.[from.worker]
@@ -297,7 +311,7 @@ export default function ScheduleBuilder() {
   const budget = settings?.weekly_hours_budget
   const hours = shifts.filter((s) => s.assigned_to).reduce((n, s) => n + (s.duration_hours || 0), 0)
   const notes = [...(compliance?.overtime ?? []), ...(compliance?.warnings ?? [])]
-  const thisWeek = week === toISODateString(getMondayOfWeek(new Date()))
+  const openCount = openReasons.reduce((n, r) => n + r.open_count, 0)
 
   return (
     <div className="flex flex-col gap-6">
@@ -325,6 +339,15 @@ export default function ScheduleBuilder() {
       </div>
 
       {problem && <Callout tone="danger" title="Nothing was changed">{problem}</Callout>}
+
+      {schedule?.status === 'draft' && (
+        <Callout tone="info" title="This week is a draft">
+          <span className="flex flex-wrap items-center gap-3">
+            Your team can't see it until you publish.
+            <Button size="sm" variant="secondary" onClick={() => setMode(false)}>Review and publish</Button>
+          </span>
+        </Callout>
+      )}
 
       {holidays.map((h) => (
         <Callout key={h.id} tone="warning" title={`${h.name} is on ${new Date(`${h.date}T12:00:00`).toLocaleDateString('en-CA', { weekday: 'long' })}`}>
@@ -368,22 +391,7 @@ export default function ScheduleBuilder() {
             </div>
           ) : (
             <div>
-              <div className="hidden md:block">
-                <ScheduleCalendar days={cal.days} now={now} showNames={showNames} hourHeight={fitHourHeight(cal.days)} onWorkerClick={onWorkerClick} onWorkerDrop={onWorkerDrop} />
-              </div>
-              <div className="flex flex-col gap-3 md:hidden">
-                <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1">
-                  {cal.days.map((d, i) => (
-                    <button
-                      key={d.label} type="button" aria-pressed={i === phoneDay} onClick={() => setPhoneDay(i)}
-                      className={`flex h-12 flex-col items-center justify-center rounded-md text-caption ${i === phoneDay ? 'bg-primary text-on-primary' : d.isToday ? 'bg-primary-soft text-primary-soft-ink' : 'bg-surface-subtle text-ink-muted'}`}
-                    >
-                      {d.label}<b className="text-body tabular">{d.date}</b>
-                    </button>
-                  ))}
-                </div>
-                <ScheduleDayStack day={cal.days[phoneDay]} dayIndex={phoneDay} onWorkerClick={onWorkerClick} />
-              </div>
+              <WeekCalendar days={cal.days} now={now} showNames={showNames} onWorkerClick={onWorkerClick} onWorkerDrop={onWorkerDrop} />
               <div className="mt-3 flex flex-wrap items-center gap-4">
                 <ScheduleCalendarLegend />
                 <span className="hidden text-caption font-normal text-ink-subtle md:inline">Drag a person onto a spot to assign. Rules are checked on drop.</span>
@@ -398,13 +406,13 @@ export default function ScheduleBuilder() {
           {openReasons.length > 0 && (
             <Card className={notes.length ? 'xl:col-span-2' : 'xl:col-span-3'}>
               <CardHeader
-                title={`${openReasons.length} open spot${openReasons.length === 1 ? '' : 's'}`}
-                actions={openReasons.some((r) => !r.is_open_for_pickup) ? <Button variant="secondary" size="sm" loading={postAll.isPending} onClick={() => postAll.mutate()}>Post all to team</Button> : <Badge tone="info">Posted to the team</Badge>}
+                title={`${openCount} open spot${openCount === 1 ? '' : 's'}`}
+                actions={openReasons.some((r) => r.can_post && !r.is_open_for_pickup) ? <Button variant="secondary" size="sm" loading={postAll.isPending} onClick={() => postAll.mutate()}>Post all to team</Button> : <Badge tone="info">Posted to the team</Badge>}
               />
               <div className="grid grid-cols-1 md:grid-cols-2">
                 {openReasons.map((o) => (
                   <div key={o.shift_id} className="flex flex-col gap-1.5 border-b border-border px-5 py-3.5 md:odd:border-r">
-                    <div className="flex items-center gap-2 font-semibold"><RoleDot color={o.role_color} />{o.title}</div>
+                    <div className="flex items-center gap-2 font-semibold"><RoleDot color={o.role_color} />{o.title}{o.open_count > 1 && <Badge tone="warning" dot={false}>{o.open_count} open</Badge>}</div>
                     <p className="m-0 text-small text-ink-muted">{o.reason}</p>
                     {o.suggestion && (
                       <div className="flex items-center gap-2">
