@@ -34,6 +34,12 @@ hand-rolled modal). Spec: IMPLEMENTATION.md 3d, story *Screens / Worker · Home 
   the next shift card), Rest of your week, Up for grabs (only shifts that fit, with hours, overtime and approval note),
   two columns on desktop.
 
+**Status (stopped at the usage limit, ~2:45 AM):** backend done and tested; `frontend/src/lib/workerHome.ts` has the
+clock and shift helpers (`homeClock`, `upcomingShifts`, `shiftBounds`, `shiftRange`, `shiftLabel`). Still to do: rewrite
+`pages/worker/WorkerDashboard.tsx` on them (ClockCard with geofence like `TimeClock.tsx`, Rest of your week, Up for
+grabs with claim for `pickup: 'claim'` and `swapApi.placeBid` for `'bid'`, keep call-out behind a Modal until 3e), then
+the IMPLEMENTATION 3d entry.
+
 **After this:** 3e Worker · Change a shift, 3f Manager · Approvals on phones, then Phase 4 restyles.
 
 ## Open items

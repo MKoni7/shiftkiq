@@ -281,7 +281,21 @@ def list_open_shifts(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """All shifts open for pickup (sick/rescheduled) — for workers to claim."""
+    """All shifts open for pickup (sick/rescheduled) — for workers to claim.
+
+    Each shift also says what picking it up means for the person asking (IMPLEMENTATION.md 3d):
+    - `fits` / `why_not`: the same check as claiming (role, conflicts, hours, labour rules; usual availability
+      isn't enforced when you volunteer)
+    - `adds_hours`, `overtime_hours` (hours past the overtime line it would cause)
+    - `pickup`: "claim" (posted by a manager or called out: yours on tap) or "bid" (a teammate is giving it away:
+      goes through the swap rules), and `needs_approval_because` for a bid that a manager must approve first.
+    """
+    from app.models.organization import Organization
+    from app.models.shift_swap import ShiftSwapRequest
+    from app.routers.scheduling_settings import get_swap_rules
+    from app.services import labour_rules as lr
+    from app.services.swap_eligibility import _context_and_state, auto_approve_blocker, why_not
+
     shifts = (
         db.query(Shift)
         .filter(
@@ -292,7 +306,42 @@ def list_open_shifts(
         .order_by(Shift.date, Shift.start_time)
         .all()
     )
-    return [_enrich_shift(s) for s in shifts]
+    if not shifts:
+        return []
+    org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+    swap_rules = get_swap_rules((org.settings or {}) if org else {})
+    swapping = {
+        r[0] for r in db.query(ShiftSwapRequest.shift_id).filter(
+            ShiftSwapRequest.shift_id.in_([s.id for s in shifts]),
+            ShiftSwapRequest.status.in_(["pending", "pending_approval"]),
+        )
+    }
+    weeks: dict = {}
+    out = []
+    for s in shifts:
+        week = s.date - timedelta(days=s.date.weekday())
+        if week not in weeks:
+            weeks[week] = _context_and_state(db, s)
+        ctx, state = weeks[week]
+        reason = why_not(db, s, current_user, voluntary=True, _cache=(ctx, state))
+        adds = round(lr.shift_hours(s), 2)
+        ot_line = float(ctx.rules.get("overtime_threshold_hours") or 44)
+        before = state.hours.get(current_user.id, 0.0)
+        overtime = round(max(0.0, before + adds - max(ot_line, before)), 2)
+        pickup = "bid" if s.id in swapping else "claim"
+        needs_approval = None
+        if pickup == "bid" and reason is None:
+            needs_approval = auto_approve_blocker(db, s, current_user, swap_rules)
+        out.append({
+            **_enrich_shift(s),
+            "fits": reason is None,
+            "why_not": reason,
+            "adds_hours": adds,
+            "overtime_hours": overtime,
+            "pickup": pickup,
+            "needs_approval_because": needs_approval,
+        })
+    return out
 
 
 @router.get("/open/reasons")
