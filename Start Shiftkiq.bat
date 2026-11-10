@@ -72,6 +72,8 @@ set "SERVE_FRONTEND_DIR=%ROOT%frontend\dist"
 set "SECRET_KEY=local-demo-only-7f3c9a1e5b2d4c6f8a0e1b3d5f7a9c2e"
 set "ENABLE_DAILY_JOBS=false"
 
+REM Add columns from newer migrations to an older local database (safe to repeat)
+".venv-local\Scripts\python.exe" -m scripts.apply_local_migrations
 ".venv-local\Scripts\python.exe" -m scripts.seed_demo
 
 echo.

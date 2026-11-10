@@ -19,6 +19,8 @@ Version-controlled database schema updates applied in deployment order.
 ## How It Connects
 
 - Applied manually against the database during deployment.
+- Locally, `Start Shiftkiq.bat` runs `python -m scripts.apply_local_migrations`, which adds any missing `ADD COLUMN`
+  columns (and that file's backfill) to the SQLite demo database. Safe to repeat.
 - Each migration is a standalone SQL script with inline comments.
 
 ## Conventions & Gotchas
