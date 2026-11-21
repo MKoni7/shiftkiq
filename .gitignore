@@ -52,3 +52,8 @@ xcuserdata/
 
 # Local launcher
 .venv-local/
+
+# portability (2026-11-21)
+.env.*
+!.env.example
+desktop.ini
