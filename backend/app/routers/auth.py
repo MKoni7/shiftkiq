@@ -2,7 +2,7 @@ import re
 import secrets
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -21,6 +21,8 @@ from app.schemas.auth import (
     WorkerRegisterRequest,
 )
 from app.services.email_service import send_password_reset_email
+from app.core.time import utcnow
+from app.core.rate_limit import login_limiter, reset_email_limiter
 
 router = APIRouter()
 
@@ -54,13 +56,13 @@ def register_manager(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
 
     # Create trial subscription
-    trial_end = datetime.utcnow() + timedelta(days=14)
+    trial_end = utcnow() + timedelta(days=14)
     subscription = Subscription(
         organization_id=org.id,
         plan="starter",
         status="trialing",
         employee_limit=5,
-        current_period_start=datetime.utcnow(),
+        current_period_start=utcnow(),
         current_period_end=trial_end,
     )
     db.add(subscription)
@@ -110,11 +112,21 @@ def register_worker(payload: WorkerRegisterRequest, db: Session = Depends(get_db
     )
 
 
+def _limit_key(request: Request, email: str) -> str:
+    """Rate-limit key: the account plus the caller's address."""
+    ip = request.client.host if request.client else "unknown"
+    return f"{email.strip().lower()}|{ip}"
+
+
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    key = _limit_key(request, payload.email)
+    login_limiter.check(key)
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
+        login_limiter.hit(key)
         raise HTTPException(status_code=401, detail="Incorrect email or password")
+    login_limiter.reset(key)
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account deactivated")
 
@@ -137,8 +149,11 @@ def get_me(db: Session = Depends(get_db)):
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
     """Send a password reset email. Always returns 200 to avoid user enumeration."""
+    key = _limit_key(request, payload.email)
+    reset_email_limiter.check(key)
+    reset_email_limiter.hit(key)
     user = db.query(User).filter(User.email == payload.email).first()
     if user and user.is_active:
         # Invalidate any existing unused tokens for this user
@@ -151,7 +166,7 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
         reset = PasswordResetToken(
             user_id=user.id,
             token=token,
-            expires_at=datetime.utcnow() + timedelta(hours=1),
+            expires_at=utcnow() + timedelta(hours=1),
         )
         db.add(reset)
         db.commit()
@@ -173,7 +188,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
         )
         .first()
     )
-    if not reset or reset.expires_at < datetime.utcnow():
+    if not reset or reset.expires_at < utcnow():
         raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
     user = db.query(User).filter(User.id == reset.user_id).first()

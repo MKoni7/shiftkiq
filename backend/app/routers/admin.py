@@ -20,6 +20,7 @@ from app.models.audit_log import AuditLog
 from app.models.time_off import TimeOffRequest
 from app.models.user import User
 from app.services.stripe_service import PLANS
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -166,7 +167,7 @@ def get_admin_stats(admin: User = Depends(_require_admin), db: Session = Depends
 @router.get("/analytics")
 def get_analytics(admin: User = Depends(_require_admin), db: Session = Depends(get_db)):
     """Rich analytics data for the admin dashboard."""
-    now = datetime.utcnow()
+    now = utcnow()
     six_months_ago = now - timedelta(days=180)
     thirty_days_ago = now - timedelta(days=30)
 
@@ -913,7 +914,7 @@ def get_active_announcements(
     db: Session = Depends(get_db),
 ):
     """Return currently active, non-expired announcements for all users."""
-    now = datetime.utcnow()
+    now = utcnow()
     anns = (
         db.query(SystemAnnouncement)
         .filter(

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Filter, ChevronLeft, ChevronRight, Building2, Search } from 'lucide-react'
+import { FileText, Filter, ChevronLeft, ChevronRight, Building2 } from 'lucide-react'
 import { adminApi, type AdminAuditLog } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 

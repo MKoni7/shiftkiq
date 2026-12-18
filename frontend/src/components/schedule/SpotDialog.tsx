@@ -1,37 +1,14 @@
-import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Thermometer, Trash2, UserX } from 'lucide-react'
 import { shiftsApi } from '../../api/shifts'
 import { managerApi } from '../../api/manager'
-import { availabilityApi } from '../../api/availability'
+import { useCanWork } from './useCanWork'
 import { getApiError } from '../../lib/utils'
 import { showToast } from '../../lib/toast'
 import type { SpotRef } from '../../lib/calendar'
 import type { Shift, User } from '../../types'
 import { Badge, Button, Callout, Modal, PersonChip, formatRange, parseTime } from '../../ui'
-
-interface OrgAvailability {
-  availability: Array<{ worker_id: string; day_of_week: number }>
-  workers_without_availability: Array<{ id: string }>
-}
-
-/** Whether someone has availability on a date (true when they have nothing on file, so they aren't greyed out). */
-export function useCanWork(weekStart: string) {
-  const { data } = useQuery({
-    queryKey: ['org-availability', weekStart],
-    queryFn: () => availabilityApi.getOrgAvailability(weekStart) as Promise<OrgAvailability>,
-  })
-  return useMemo(() => {
-    const days = new Set<string>()
-    const unknown = new Set((data?.workers_without_availability ?? []).map((w) => w.id))
-    for (const a of data?.availability ?? []) days.add(`${a.worker_id}|${a.day_of_week}`)
-    return (userId: string, date: string) => {
-      if (!data || unknown.has(userId)) return true
-      const dow = (new Date(`${date}T12:00:00`).getDay() + 6) % 7
-      return days.has(`${userId}|${dow}`)
-    }
-  }, [data])
-}
 
 function hoursOf(s: Shift) {
   const start = parseTime(s.start_time)

@@ -24,7 +24,7 @@ export default function Admins() {
       showToast('Admin account created')
       setShowCreate(false)
     },
-    onError: (err: any) => showErrorToast(getApiError(err, 'Failed to create admin')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Failed to create admin')),
   })
 
   const toggleMut = useMutation({
@@ -33,7 +33,7 @@ export default function Admins() {
       queryClient.invalidateQueries({ queryKey: ['admin-admins'] })
       showToast('Admin status updated')
     },
-    onError: (err: any) => showErrorToast(getApiError(err, 'Failed to update admin')),
+    onError: (err: unknown) => showErrorToast(getApiError(err, 'Failed to update admin')),
   })
 
   if (isLoading) return <PageLoader />

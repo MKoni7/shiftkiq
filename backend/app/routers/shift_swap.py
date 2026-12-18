@@ -18,6 +18,7 @@ from app.services.push_service import send_push_to_user, send_push_to_org
 from app.services.swap_eligibility import auto_approve_blocker, eligible_takers, why_not
 from app.routers.scheduling_settings import get_swap_rules
 from app.models.organization import Organization
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -294,7 +295,7 @@ def review_swap(
     req.status = payload.status
     req.manager_notes = payload.manager_notes
     req.reviewed_by = current_user.id
-    req.reviewed_at = datetime.utcnow()
+    req.reviewed_at = utcnow()
 
     shift = req.shift
 
@@ -407,7 +408,7 @@ def _finalize_swap(db: Session, swap_req: Optional[ShiftSwapRequest], shift: Shi
         swap_req.status = "approved"
         swap_req.responder_id = taker.id
         swap_req.reviewed_by = reviewer.id if reviewer else None
-        swap_req.reviewed_at = datetime.utcnow()
+        swap_req.reviewed_at = utcnow()
         swap_req.manager_notes = note
         create_notification(
             db, user_id=swap_req.requester_id, title="Your shift is covered",

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeftRight, Check } from 'lucide-react'
 import { managerApi, type Decision, type DecisionChoice } from '../../api/manager'
 import { swapApi } from '../../api/swap'
@@ -11,14 +11,6 @@ const KIND: Record<Decision['kind'], { label: string; tone: Tone }> = {
   time_off: { label: 'Time off', tone: 'info' },
   open_shift: { label: 'Open shift', tone: 'warning' },
   swap: { label: 'Swap', tone: 'info' },
-}
-
-export function useDecisions(weekStart?: string) {
-  return useQuery({
-    queryKey: ['manager-decisions', weekStart ?? 'current'],
-    queryFn: () => managerApi.decisions(weekStart),
-    refetchInterval: 60_000,
-  })
 }
 
 async function run(choice: DecisionChoice): Promise<string> {

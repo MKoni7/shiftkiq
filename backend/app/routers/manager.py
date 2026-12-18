@@ -21,6 +21,7 @@ from app.services.notification_service import create_notification
 from app.services.phrasing import date_span, first_name, short_day, time_range
 from app.services.cover import best_cover, monday, qualified_count, reasons_text, unfilled_sentence, week_state
 from app.services.swap_eligibility import auto_approve_blocker, eligible_takers, why_not
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -224,7 +225,7 @@ def decide_time_off(
     worker_name = req.worker.full_name if req.worker else "Someone"
     req.status = "approved" if payload.approve else "denied"
     req.reviewed_by = current_user.id
-    req.reviewed_at = datetime.utcnow()
+    req.reviewed_at = utcnow()
     reassigned, opened = 0, 0
     if payload.approve:
         wanted = {r.shift_id: r.worker_id for r in payload.reassign}

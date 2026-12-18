@@ -2,8 +2,8 @@ import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
 import { AlertTriangle, ChevronDown, ChevronRight, Plus } from 'lucide-react'
 import { cn } from '../lib/cn'
 import { roleColor } from '../lib/format'
-import { formatHour } from '../lib/templates'
 import { Avatar } from './Person'
+import { compactRange } from './personScheduleFormat'
 
 export type PersonShiftState = 'assigned' | 'callout' | 'cover' | 'proposed' | 'asked-off' | 'open'
 
@@ -73,14 +73,6 @@ const counts = (s: PersonShift) => COUNTED.includes(s.state ?? 'assigned')
 const length = (s: PersonShift) => Math.max(0, s.end - s.start)
 const fmtH = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
-/** "3 – 8 PM" when both ends share AM/PM, else "8 PM – 12 AM". */
-export function compactRange(start: number, end: number): string {
-  const a = formatHour(start)
-  const b = formatHour(end)
-  const ap = (s: string) => s.slice(-2)
-  return ap(a) === ap(b) ? `${a.slice(0, -3)} – ${b}` : `${a} – ${b}`
-}
 
 const chipBox: Record<PersonShiftState, string> = {
   assigned: 'border-transparent bg-role-chip',

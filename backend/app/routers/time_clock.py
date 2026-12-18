@@ -12,6 +12,7 @@ from app.models.shift import Shift
 from app.models.time_clock import TimeClock
 from app.models.user import User
 from app.services.audit_service import log_action
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -135,7 +136,7 @@ def clock_in(
         organization_id=current_user.organization_id,
         user_id=current_user.id,
         shift_id=shift_id,
-        clock_in=datetime.utcnow(),
+        clock_in=utcnow(),
         notes=notes,
         status="clocked_in",
     )
@@ -164,7 +165,7 @@ def clock_out(
     if not tc:
         raise HTTPException(status_code=400, detail="Not clocked in")
 
-    now = datetime.utcnow()
+    now = utcnow()
     tc.clock_out = now
     tc.total_hours = round((now - tc.clock_in).total_seconds() / 3600, 2)
     tc.status = "clocked_out"

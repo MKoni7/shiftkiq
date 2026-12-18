@@ -32,7 +32,7 @@ export default function SwapRequests() {
   const { data: myShifts = [] } = useQuery({
     queryKey: ['shifts', toISODateString(weekStart)],
     queryFn: () => shiftsApi.list({ week_start: toISODateString(weekStart), week_end: toISODateString(weekEnd) }),
-    select: (data: any[]) => data.filter((s: any) => s.assigned_to === user?.id && s.status === 'assigned' && s.date >= todayStr),
+    select: (data) => data.filter((s) => s.assigned_to === user?.id && s.status === 'assigned' && s.date >= todayStr),
   })
 
   const { data: incoming = [] } = useQuery({ queryKey: ['incoming-swaps'], queryFn: swapApi.incoming })
@@ -75,8 +75,8 @@ export default function SwapRequests() {
 
   if (isLoading) return <PageLoader />
 
-  const pending = mySwaps.filter((r: any) => r.status === 'pending' || r.status === 'pending_approval')
-  const reviewed = mySwaps.filter((r: any) => r.status !== 'pending' && r.status !== 'pending_approval')
+  const pending = mySwaps.filter((r) => r.status === 'pending' || r.status === 'pending_approval')
+  const reviewed = mySwaps.filter((r) => r.status !== 'pending' && r.status !== 'pending_approval')
 
   return (
     <div className="space-y-6">
@@ -117,7 +117,7 @@ export default function SwapRequests() {
         <div className="card p-5">
           <h3 className="section-title mb-4">Pending Requests</h3>
           <div className="space-y-3">
-            {pending.map((r: any) => (
+            {pending.map((r) => (
               <div key={r.id} className="flex items-center justify-between p-3 bg-amber-50 border border-amber-100 rounded-lg">
                 <div className="flex items-center gap-3">
                   <ArrowLeftRight size={16} className="text-amber-500" />
@@ -156,7 +156,7 @@ export default function SwapRequests() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {reviewed.map((r: any) => (
+              {reviewed.map((r) => (
                 <tr key={r.id} className="text-slate-600">
                   <td className="py-3">
                     {r.shift_date ? format(new Date(r.shift_date + 'T00:00:00'), 'EEE, MMM d, yyyy') : '—'}
@@ -173,7 +173,7 @@ export default function SwapRequests() {
           </div>
           {/* Mobile cards */}
           <div className="sm:hidden space-y-2">
-            {reviewed.map((r: any) => (
+            {reviewed.map((r) => (
               <div key={r.id} className="p-3 bg-slate-50 rounded-lg">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium text-slate-800 text-sm">
@@ -209,7 +209,7 @@ export default function SwapRequests() {
                 onChange={(e) => { setSelectedShiftId(e.target.value); setTarget('') }}
               >
                 <option value="">— Select a shift —</option>
-                {myShifts.map((s: any) => (
+                {myShifts.map((s) => (
                   <option key={s.id} value={s.id}>
                     {format(new Date(s.date + 'T00:00:00'), 'EEE, MMM d')} — {formatTime(s.start_time)} – {formatTime(s.end_time)}
                   </option>

@@ -19,6 +19,7 @@ from app.schemas.user import UserCreate, UserResponse, UserSelfUpdate, UserSumma
 from app.services.org_guard import ensure_in_org
 from app.services.email_service import send_welcome_email
 from app.services.audit_service import log_action
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -260,7 +261,7 @@ def create_user(
     reset = PasswordResetToken(
         user_id=user.id,
         token=token,
-        expires_at=datetime.utcnow() + timedelta(hours=72),  # 3 days for welcome
+        expires_at=utcnow() + timedelta(hours=72),  # 3 days for welcome
     )
     db.add(reset)
     db.commit()

@@ -38,7 +38,7 @@ export default function RegisterPage() {
     setLoading(true)
     try {
       const token = await authApi.register(data)
-      setAuth(token.access_token, null as any)
+      useAuthStore.setState({ token: token.access_token, user: null })
       const me = await authApi.getMe()
       setAuth(token.access_token, { ...me, role: 'owner' })
       showToast(`Welcome, ${token.full_name}! Organisation created.`)
@@ -54,7 +54,7 @@ export default function RegisterPage() {
     setLoading(true)
     try {
       const token = await authApi.registerWorker(data)
-      setAuth(token.access_token, null as any)
+      useAuthStore.setState({ token: token.access_token, user: null })
       const me = await authApi.getMe()
       setAuth(token.access_token, { ...me, role: 'worker' })
       showToast(`Welcome, ${token.full_name}!`)

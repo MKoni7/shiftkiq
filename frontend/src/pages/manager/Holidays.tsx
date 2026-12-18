@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { Plus, Pencil, Trash2, CalendarHeart, RefreshCw, Globe, Download, Check } from 'lucide-react'
+import { Plus, Pencil, Trash2, CalendarHeart, RefreshCw, Globe, Download } from 'lucide-react'
 import { holidaysApi } from '../../api/holidays'
-import type { Holiday, CountryInfo, CountryHolidayPreview } from '../../api/holidays'
+import type { Holiday, CountryHolidayPreview } from '../../api/holidays'
 import { Modal } from '../../ui'
 import { showErrorToast, showToast } from '../../lib/toast'
 

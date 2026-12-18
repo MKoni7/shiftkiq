@@ -80,7 +80,7 @@ export default function OrgDetail() {
       useAuthStore.getState().startImpersonation(data.access_token, data.user)
       const dest = data.user.role === 'manager' || data.user.role === 'owner' ? '/manager/dashboard' : '/worker/dashboard'
       navigate(dest)
-    } catch (e: any) {
+    } catch (e: unknown) {
       showErrorToast(getApiError(e, 'Failed to impersonate user'))
     }
   }

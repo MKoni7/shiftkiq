@@ -13,6 +13,7 @@ from app.models.user import User
 from app.schemas.schedule import ScheduleCreate
 from app.services.audit_service import log_action
 from app.services.notification_service import notify_org
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -104,7 +105,7 @@ def publish_schedule(
     # Assignments are already applied to shifts by /algorithm/run.
     # Publish just marks the draft official and notifies workers.
     schedule.status = "published"
-    schedule.published_at = datetime.utcnow()
+    schedule.published_at = utcnow()
     log_action(
         db, org_id=current_user.organization_id, user=current_user,
         action="publish", entity_type="schedule", entity_id=schedule_id,

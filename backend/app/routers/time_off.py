@@ -10,6 +10,7 @@ from app.models.time_off import TimeOffRequest
 from app.models.user import User
 from app.schemas.time_off import TimeOffCreate, TimeOffReview
 from app.services.audit_service import log_action
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -109,7 +110,7 @@ def review_request(
     req.status = payload.status
     req.manager_notes = payload.manager_notes
     req.reviewed_by = current_user.id
-    req.reviewed_at = datetime.utcnow()
+    req.reviewed_at = utcnow()
     worker_name = req.worker.full_name if req.worker else "Unknown"
     log_action(
         db, org_id=current_user.organization_id, user=current_user,

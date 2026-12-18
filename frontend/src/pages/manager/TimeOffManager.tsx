@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { CheckCircle, XCircle, Clock, CheckCheck } from 'lucide-react'
+import { CheckCircle, XCircle, CheckCheck } from 'lucide-react'
 import { timeOffApi } from '../../api/timeOff'
 import { PageLoader } from '../../components/common/LoadingSpinner'
 import { StatusBadge } from '../../ui'

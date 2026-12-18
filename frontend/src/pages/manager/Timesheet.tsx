@@ -1,22 +1,16 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Timer,
   ChevronLeft,
   ChevronRight,
   CheckCircle,
   Flag,
-  Users,
-  Clock,
-  AlertTriangle,
   MapPin,
 } from 'lucide-react'
 import { format, addDays, subDays, startOfWeek } from 'date-fns'
 import { timeClockApi } from '../../api/timeClock'
 import { usersApi } from '../../api/users'
 import { toISODateString, getApiError } from '../../lib/utils'
-import { PageLoader } from '../../components/common/LoadingSpinner'
-import type { TimeClockEntry, TimeClockSummary } from '../../types'
 import { showErrorToast, showToast } from '../../lib/toast'
 
 export default function Timesheet() {
@@ -81,7 +75,7 @@ export default function Timesheet() {
     onError: (e) => showErrorToast(getApiError(e)),
   })
 
-  const { data: geofence, isLoading: loadingGeofence } = useQuery({
+  const { data: geofence } = useQuery({
     queryKey: ['tc-geofence'],
     queryFn: timeClockApi.getGeofence,
   })

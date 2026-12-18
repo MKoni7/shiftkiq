@@ -17,6 +17,7 @@ from app.schemas.message import (
     ParticipantSummary,
 )
 from app.services.push_service import send_push_to_user
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -224,7 +225,7 @@ def list_conversations(
     # Mark that messages have been delivered to this user while listing conversations.
     db.query(ConversationParticipant).filter(
         ConversationParticipant.user_id == current_user.id
-    ).update({"last_delivered_at": datetime.utcnow().isoformat()}, synchronize_session=False)
+    ).update({"last_delivered_at": utcnow().isoformat()}, synchronize_session=False)
     db.commit()
     return [_conversation_dict(c, current_user.id, db) for c in convos]
 
@@ -310,7 +311,7 @@ def get_conversation(
 
     participant = next((p for p in conv.participants if p.user_id == current_user.id), None)
     if participant:
-        participant.last_delivered_at = datetime.utcnow().isoformat()
+        participant.last_delivered_at = utcnow().isoformat()
         db.commit()
         db.refresh(conv)
     return _conversation_dict(conv, current_user.id, db)
@@ -345,7 +346,7 @@ def list_messages(
     msgs = q.order_by(Message.created_at.desc()).limit(limit).all()
 
     # Mark delivered on chat fetch.
-    participant.last_delivered_at = datetime.utcnow().isoformat()
+    participant.last_delivered_at = utcnow().isoformat()
 
     # Mark as read to preserve current UX behavior (opening chat marks seen).
     if msgs:
@@ -384,7 +385,7 @@ def send_message(
     db.flush()  # populate created_at
 
     # Update conversation updated_at to bump it in list ordering
-    now = datetime.utcnow()
+    now = utcnow()
     conv.updated_at = now
 
     # Update sender's delivery/read markers for own outbound message stream.
@@ -435,7 +436,7 @@ def mark_conversation_read(
     if not participant:
         raise HTTPException(status_code=403, detail="Not a participant")
 
-    now = datetime.utcnow().isoformat()
+    now = utcnow().isoformat()
     participant.last_delivered_at = now
     participant.last_read_at = now
     db.commit()

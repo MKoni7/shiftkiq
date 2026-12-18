@@ -4,6 +4,7 @@ import { Shield, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, GripVertical, A
 import { useAuthStore } from '../../store/authStore'
 import { rolesApi, type CustomRolePayload } from '../../api/roles'
 import type { CustomRole } from '../../types'
+import { getApiError } from '../../lib/utils'
 
 // ── Permission label map ────────────────────────────────────────────────────
 
@@ -59,14 +60,14 @@ export default function CustomRoles() {
   const createMutation = useMutation({
     mutationFn: rolesApi.create,
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['custom-roles'] }); closeModal() },
-    onError: (e: any) => setError(e?.response?.data?.detail || 'Failed to create role'),
+    onError: (e: unknown) => setError(getApiError(e, 'Failed to create role')),
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<CustomRolePayload> }) =>
       rolesApi.update(id, payload),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['custom-roles'] }); closeModal() },
-    onError: (e: any) => setError(e?.response?.data?.detail || 'Failed to update role'),
+    onError: (e: unknown) => setError(getApiError(e, 'Failed to update role')),
   })
 
   const reorderMutation = useMutation({

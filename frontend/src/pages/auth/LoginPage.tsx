@@ -20,7 +20,7 @@ export default function LoginPage() {
     setLoading(true)
     try {
       const token = await authApi.login(data)
-      setAuth(token.access_token, null as any)
+      useAuthStore.setState({ token: token.access_token, user: null })
       const me = await authApi.getMe()
       setAuth(token.access_token, { ...me, role: token.role as 'manager' | 'worker' | 'admin' | 'owner' })
       const dest = token.role === 'admin' ? '/admin/dashboard' : (token.role === 'manager' || token.role === 'owner') ? '/manager/dashboard' : '/worker/dashboard'

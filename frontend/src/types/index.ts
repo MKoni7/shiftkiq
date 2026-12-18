@@ -208,6 +208,7 @@ export interface SwapRequest {
   reason: string | null
   manager_notes: string | null
   created_at: string
+  reviewed_at?: string | null
 }
 
 export interface ShiftBid {

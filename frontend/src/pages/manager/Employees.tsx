@@ -10,7 +10,7 @@ import { PageLoader } from '../../components/common/LoadingSpinner'
 import { useForm } from 'react-hook-form'
 import { useAuthStore } from '../../store/authStore'
 import type { User, WorkerType } from '../../types'
-import { Badge, Modal, RoleDot, StatusBadge } from '../../ui'
+import { Badge, Modal, RoleDot } from '../../ui'
 import { showErrorToast, showToast } from '../../lib/toast'
 
 const ROLE_COLORS = [

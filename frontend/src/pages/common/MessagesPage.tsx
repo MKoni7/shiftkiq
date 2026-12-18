@@ -6,7 +6,7 @@ import { messagesApi } from '../../api/messages'
 import { usersApi } from '../../api/users'
 import { useAuthStore } from '../../store/authStore'
 import { useMessageStore } from '../../store/messageStore'
-import type { ConversationItem, MessageItem, User } from '../../types'
+import type { ConversationItem, MessageItem } from '../../types'
 import { Modal } from '../../ui'
 import { showErrorToast, showToast } from '../../lib/toast'
 

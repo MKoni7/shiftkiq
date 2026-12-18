@@ -4,13 +4,11 @@ import { format } from 'date-fns'
 import { MessageSquare, MessageSquareOff, Pin, Plus, Send, Trash2, Edit3, X } from 'lucide-react'
 import { newsApi, NewsPost, NewsComment } from '../../api/news'
 import { PageLoader } from '../../components/common/LoadingSpinner'
-import { useAuthStore } from '../../store/authStore'
 import { useConfirm } from '../../components/common/ConfirmDialog'
 import { showErrorToast, showToast } from '../../lib/toast'
 
 function CommentSection({ post }: { post: NewsPost }) {
   const qc = useQueryClient()
-  const currentUser = useAuthStore((s) => s.user)
   const [expanded, setExpanded] = useState(false)
   const [commentText, setCommentText] = useState('')
 

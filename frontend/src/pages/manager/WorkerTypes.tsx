@@ -20,7 +20,7 @@ const PRESET_COLORS = ['#6366f1', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#
 export default function WorkerTypes() {
   const qc = useQueryClient()
   const [editing, setEditing] = useState<WorkerType | null>(null)
-  const { register, handleSubmit, reset, setValue } = useForm<WTForm>()
+  const { register, handleSubmit, setValue } = useForm<WTForm>()
 
   // Inline quick-add state
   const [quickName, setQuickName] = useState('')

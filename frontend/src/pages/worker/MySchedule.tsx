@@ -96,7 +96,7 @@ export default function MySchedule() {
             ))}
           </div>
           <div className="grid grid-cols-7">
-            {days.map((day, i) => {
+            {days.map((day) => {
               const dateStr = toISODateString(day)
               const dayShifts = myShifts.filter((s) => s.date === dateStr)
               const isToday = dateStr === toISODateString(new Date())

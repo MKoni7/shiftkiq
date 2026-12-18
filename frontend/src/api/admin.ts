@@ -1,4 +1,5 @@
 import api from '../lib/axios'
+import type { User } from '../types'
 
 export interface AdminStats {
   total_organizations: number
@@ -149,7 +150,7 @@ export const adminApi = {
     api.get<AdminAnalytics>('/admin/analytics').then((r) => r.data),
 
   impersonate: (userId: string) =>
-    api.post<{ access_token: string; user: any }>(`/admin/impersonate/${userId}`).then((r) => r.data),
+    api.post<{ access_token: string; user: User }>(`/admin/impersonate/${userId}`).then((r) => r.data),
 
   listOrgs: () =>
     api.get<AdminOrg[]>('/admin/organizations').then((r) => r.data),

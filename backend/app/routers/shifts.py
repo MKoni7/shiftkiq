@@ -26,6 +26,7 @@ from app.services.audit_service import log_action
 from app.services.org_guard import ensure_in_org
 from app.services import template_rules as tr
 from app.services import cover
+from app.core.time import utcnow
 
 router = APIRouter()
 
@@ -123,7 +124,7 @@ def _ensure_valid_day_templates(db: Session, org_id: str, name: str, day_of_week
     problems = tr.validate_day_templates([tr.from_model(o) for o in others.all()] + [candidate])
     mine = [p for p in problems if "__candidate__" in p.template_ids]
     if mine:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=mine[0].message)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=mine[0].message)
 
 
 @router.get("/templates", response_model=List[dict])
@@ -634,7 +635,7 @@ def sick_call(
     shift.is_open_for_pickup = True
     shift.is_urgent = True
     shift.call_out_reason = "sick"
-    shift.called_out_at = _dt.utcnow()
+    shift.called_out_at = utcnow()
 
     log_action(
         db, org_id=current_user.organization_id, user=current_user,
@@ -749,7 +750,7 @@ def call_out_sick(
     # Record call-out details
     shift.original_worker_id = shift.assigned_to
     shift.call_out_reason = reason
-    shift.called_out_at = datetime.utcnow()
+    shift.called_out_at = utcnow()
 
     # Open for pickup
     shift.assigned_to = None
@@ -806,7 +807,7 @@ def list_call_outs(
     db: Session = Depends(get_db),
 ):
     """List recent call-outs for the manager's organization."""
-    cutoff = datetime.utcnow() - timedelta(days=days)
+    cutoff = utcnow() - timedelta(days=days)
     shifts = (
         db.query(Shift)
         .filter(

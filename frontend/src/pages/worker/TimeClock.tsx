@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Timer, Play, Square, Clock, CheckCircle, MapPin, AlertTriangle } from 'lucide-react'
+import { Play, Square, Clock, MapPin, AlertTriangle } from 'lucide-react'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import { timeClockApi } from '../../api/timeClock'
 import { shiftsApi } from '../../api/shifts'

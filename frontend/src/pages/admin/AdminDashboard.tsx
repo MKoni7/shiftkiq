@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
   Building2, Users, CheckCircle, Activity, TrendingUp, Calendar,
-  Clock, ArrowRightLeft, CreditCard, BarChart3, Crown, Shield,
-  UserCog, Zap,
+  Clock, ArrowRightLeft, CreditCard, BarChart3, Crown,
+  Zap,
 } from 'lucide-react'
 import { adminApi, type AdminAnalytics, type GrowthPoint } from '../../api/admin'
 import { PageLoader } from '../../components/common/LoadingSpinner'

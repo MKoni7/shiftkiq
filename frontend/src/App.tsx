@@ -26,7 +26,6 @@ import TeamPage from './pages/public/TeamPage'
 // Manager pages
 import ManagerDashboard from './pages/manager/ManagerDashboard'
 import ScheduleBuilder from './pages/manager/ScheduleBuilder'
-import AlgorithmPanel from './pages/manager/AlgorithmPanel'
 import Employees from './pages/manager/Employees'
 import WorkerTypes from './pages/manager/WorkerTypes'
 import TimeOffManager from './pages/manager/TimeOffManager'

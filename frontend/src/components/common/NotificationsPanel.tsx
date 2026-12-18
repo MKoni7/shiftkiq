@@ -1,4 +1,4 @@
-import { Bell, Check, CheckCheck, Trash2, X } from 'lucide-react'
+import { Bell, CheckCheck, Trash2, X } from 'lucide-react'
 import { useNotificationStore } from '../../store/notificationStore'
 import { useEffect, useRef, useState } from 'react'
 import type { Notification } from '../../types'
@@ -43,7 +43,6 @@ function timeAgo(dateString: string): string {
 
 function resolveNotificationPath(notification: Notification): string | null {
   const type = notification.type
-  const meta = notification.meta || {}
 
   // Route to schedule page for shift-related notifications
   if (

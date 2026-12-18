@@ -11,7 +11,8 @@ import { swapApi } from '../../api/swap'
 import { timeOffApi } from '../../api/timeOff'
 import NotificationsPanel from '../common/NotificationsPanel'
 import { EXTRA_TITLES, type PortalNavGroup, type PortalNavItem, type PortalTab } from './nav'
-import { PageHeaderProvider, usePageHeaderState } from './PageHeader'
+import { PageHeaderProvider } from './PageHeader'
+import { usePageHeaderState } from './pageHeaderContext'
 
 export interface PortalLayoutProps {
   nav: PortalNavGroup[]

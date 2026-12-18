@@ -1,16 +1,6 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { rulesApi } from '../../api/schedule'
+import { useWeekCompliance } from './useWeekCompliance'
 import { Modal, ComplianceBadge as ComplianceBadgeView } from '../../ui'
-
-/** The week's labour-law report (violations, overtime, warnings). Shared so Publish can be blocked on issues. */
-export function useWeekCompliance(weekStart: string) {
-  return useQuery({
-    queryKey: ['compliance', weekStart],
-    queryFn: () => rulesApi.compliance(weekStart),
-    refetchInterval: 30000,
-  })
-}
 
 /** "Labour rules OK" badge for the week; click for the full report. */
 export default function ComplianceBadge({ weekStart }: { weekStart: string }) {
