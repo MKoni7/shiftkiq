@@ -1,6 +1,6 @@
 # Shiftkiq
 
-Workforce scheduling SaaS: shifts, time tracking, messaging, billing. The root README still calls it "WorkSync"; the product name is Shiftkiq.
+Workforce scheduling SaaS: shifts, time tracking, messaging, billing.
 
 ## Start every session
 1. Read `WORK_QUEUE.md`. It says what is done, the current phase and the open items.
@@ -70,4 +70,5 @@ _Updated 2026-11-21 (Windows), before the move to two machines._
 - Done: Phase 3a, 3b, 3c (Review a built week, 248e876), 3g (By person view).
 - In progress: 3d Worker · Home on phones. Backend done and tested (b79bc66); `frontend/src/lib/workerHome.ts` has the helpers.
 - Next: rewrite `frontend/src/pages/worker/WorkerDashboard.tsx` on those helpers (ClockCard, Rest of your week, Up for grabs), then the IMPLEMENTATION 3d entry, then 3e and 3f. Details in `WORK_QUEUE.md`.
+- 2026-12-18 (Mac): recruiter README with screenshots in `docs/screenshots/`; cleanup (ESLint config committed and lint passing, login/reset rate limit in `core/rate_limit.py`, `core/time.utcnow`, dead AlgorithmPanel removed); 90 backend tests. `main` fast-forwarded to this branch.
 - Gotchas: frontend has no tests (check = lint + build + look at 390px and 1440px). `design-system/reference/` was untracked until the 2026-11-21 WIP commit. The `/shiftkiq` skill launches the app on Windows; on the Mac run `tools/start-local.sh`.
