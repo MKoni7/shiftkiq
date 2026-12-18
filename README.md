@@ -11,6 +11,11 @@
 ![Stripe](https://img.shields.io/badge/Stripe-635BFF?logo=stripe&logoColor=white)
 ![Claude](https://img.shields.io/badge/Claude_API-D97757?logo=anthropic&logoColor=white)
 
+<p align="center">
+  <img src="docs/screenshots/review-week.png" alt="Shiftkiq builds a week with the Fair hours strategy and shows it for review before publishing" width="900">
+  <br><em>One click builds the week from the store's shift templates. The manager compares strategies, then reviews and publishes.</em>
+</p>
+
 ---
 
 ## Why it exists
@@ -40,6 +45,14 @@ A manager types *"Give Sarah Friday off and keep the grill covered"*. Claude tur
 - Reports, an activity log and a full audit trail
 - Stripe subscriptions and billing
 - A platform-admin console for organizations, users and announcements
+
+## Screenshots
+
+| Plain-language edits, previewed before saving | Manager home: what needs a decision today |
+|---|---|
+| ![Assistant preview](docs/screenshots/assistant-preview.png) | ![Manager Today](docs/screenshots/manager-today.png) |
+| **Schedule by person, with open spots and weekly hours** | **Review a built week before workers see it** |
+| ![Schedule by person](docs/screenshots/schedule-by-person.png) | ![Review week](docs/screenshots/review-week.png) |
 
 ## Architecture
 
@@ -122,4 +135,4 @@ In active development. The current work is a redesign of the worker experience f
 
 ## Author
 
-Built by **Moh**, computer engineering student at McMaster University.
+Built by **Mohammed Alkouni**, Computer Engineering at McMaster University (graduating 2027).
